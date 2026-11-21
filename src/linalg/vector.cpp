@@ -2,19 +2,16 @@
 #include <cmath>
 #include <stdexcept>
 
-minicae::Vector::Vector(const std::size_t n, const double initial_value) : data_(n, initial_value) {}
+minicae::Vector::Vector(const std::size_t n, const double initial_value)
+    : data_(n, initial_value) {}
 
 minicae::Vector::Vector(std::initializer_list<double> values) : data_(values) {}
 
 std::size_t minicae::Vector::size() const noexcept { return this->data_.size(); }
 
-double &minicae::Vector::operator[](std::size_t i) {
-    return this->data_.at(i);
-}
+double &minicae::Vector::operator[](std::size_t i) { return this->data_.at(i); }
 
-const double &minicae::Vector::operator[](std::size_t i) const {
-    return this->data_.at(i);
-}
+const double &minicae::Vector::operator[](std::size_t i) const { return this->data_.at(i); }
 
 minicae::Vector minicae::operator+(const Vector &x, const Vector &y) {
     Vector result(x);
@@ -22,13 +19,13 @@ minicae::Vector minicae::operator+(const Vector &x, const Vector &y) {
     return result;
 }
 
-minicae::Vector minicae::operator-(const Vector &x, const Vector &y) { 
+minicae::Vector minicae::operator-(const Vector &x, const Vector &y) {
     Vector result(x);
     axpy(-1.0, y, result);
     return result;
 }
 
-minicae::Vector minicae::operator*(double alpha, const Vector &x) { 
+minicae::Vector minicae::operator*(double alpha, const Vector &x) {
     Vector result(x);
     for (std::size_t i = 0; i < x.size(); ++i) {
         result[i] *= alpha;
@@ -36,9 +33,7 @@ minicae::Vector minicae::operator*(double alpha, const Vector &x) {
     return result;
 }
 
-minicae::Vector minicae::operator*(const Vector &x, double alpha) { 
-    return alpha * x;
-}
+minicae::Vector minicae::operator*(const Vector &x, double alpha) { return alpha * x; }
 
 double minicae::dot(const Vector &x, const Vector &y) {
     if (x.size() != y.size()) {
@@ -77,13 +72,27 @@ double minicae::norm2(const Vector &x) {
     return scale * std::sqrt(ssq);
 }
 
-minicae::Vector minicae::operator-(const Vector &x) { 
+double minicae::norm_inf(const Vector &x) {
+    double max = 0.0;
+    for (std::size_t i = 0; i < x.size(); ++i) {
+        const double a = std::abs(x[i]);
+        if (std::isnan(a)) {
+            return a;
+        }
+        if (a > max) {
+            max = a;
+        }
+    }
+    return max;
+}
+
+minicae::Vector minicae::operator-(const Vector &x) {
     Vector result(x);
     negate(result);
     return result;
 }
 
-void minicae::negate(Vector &x) { 
+void minicae::negate(Vector &x) {
     for (std::size_t i = 0; i < x.size(); ++i) {
         x[i] = -x[i];
     }

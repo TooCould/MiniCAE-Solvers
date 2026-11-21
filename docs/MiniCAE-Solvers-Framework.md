@@ -204,7 +204,7 @@ Python 读取 C++ 输出后，使用 SciPy / NumPy
 
 ## 4. 开发推进总览
 
-**清单与进度说明（更新于 2026-11-10）：** `- [x]` 表示已有实现或验收证据，`- [ ]` 表示未完成或尚未验证。父项全部完成后勾选；Windows 与 macOS 分别记录。
+**清单与进度说明（更新于 2026-11-22）：** `- [x]` 表示已有实现或验收证据，`- [ ]` 表示未完成或尚未验证。父项全部完成后勾选；Windows 与 macOS 分别记录。
 
 V1.0 按以下顺序推进，不并行铺开多个未完成模块。Phase 0 建立横向设施，
 Phase 1 对应基础层，Phase 2 准备应用层测试问题，Phase 3–5 对应算法层，
@@ -213,8 +213,8 @@ Phase 6 完成横向 PETSc 集成并扩展应用层对照实验。CTest 与 Pyth
 | 阶段 | 开发内容 | 主要成果 | 课程对应 | 当前进度 |
 | --- | --- | --- | --- | --- |
 | Phase 0 | 项目基础设施 | 可编译、可测试的工程骨架 | C++ / CMake | Windows 与 macOS 基础环境均已验收 |
-| Phase 1 | 矩阵与向量 | Dense、COO、CSR、SpMV | 1.1–1.3 | 基础功能及 macOS Debug / Release 验证完成；Windows 补验待完成 |
-| Phase 2 | 标准测试系统与 Poisson 装配 | 标准矩阵、Poisson、边界处理、数值验证 | 1.4–1.7、6.4 | 未开始 |
+| Phase 1 | 矩阵与向量 | Dense、COO、CSR、SpMV | 1.1–1.3 | 已验收；Windows / macOS Debug / Release 验证通过 |
+| Phase 2 | 标准测试系统与 Poisson 装配 | 标准矩阵、Poisson、边界处理、数值验证 | 1.4–1.7、6.4 | macOS 已验收；Windows 本轮验证暂缓 |
 | Phase 3 | 迭代求解器 | Jacobi、GS、CG、GMRES(m) | 2.1–2.5 | 未开始 |
 | Phase 4 | 预条件器 | Jacobi、ILU(0)、ICC(0) | 3.1–3.6 | 未开始 |
 | Phase 5 | 直接法 | LU、Cholesky、稀疏消元基础 | 4.1–4.5 | 未开始 |
@@ -311,7 +311,7 @@ MiniCAE/
 
 **课程对应：1.1、1.2、1.3。**
 
-**进度：基础功能已实现，macOS Debug / Release 各 67 项 CTest 及各模块独立对照通过；Windows 补验待完成。**
+**进度：已验收，Windows / macOS Debug / Release 各 67 项 CTest 及各模块独立对照通过；CSR 转置留作可选扩展。**
 
 ### 6.1 目标
 
@@ -319,7 +319,7 @@ MiniCAE/
 
 ### 6.2 Vector
 
-**进度：实现及 C++ 测试完成；Windows Debug、macOS Debug / Release 的 11 组 NumPy 对照通过。Windows Release 对照待完成。**
+**进度：实现及 C++ 测试完成；Windows / macOS Debug / Release 的 11 组 NumPy 对照通过。Windows Release 对照已通过。**
 
 - [x] 实现：
   - [x] 指定长度创建；
@@ -345,7 +345,7 @@ MiniCAE/
   
 ### 6.3 DenseMatrix
 
-**进度：实现及 C++ 测试完成；Windows Debug、macOS Debug / Release 的转置与矩阵向量乘法 12 组、矩阵乘矩阵 14 组 NumPy 对照通过。Windows Release 对照待完成。**
+**进度：实现及 C++ 测试完成；Windows / macOS Debug / Release 的转置与矩阵向量乘法 12 组、矩阵乘矩阵 14 组 NumPy 对照通过。Windows Release 对照已通过。**
 
 - [x] 实现：
   - [x] 指定行列数创建，支持零初始化及指定初始值；
@@ -368,11 +368,11 @@ MiniCAE/
   - [x] 矩阵转置、二次转置、矩阵向量乘法手算、输入保持及空形状测试；
   - [x] 矩阵向量乘法尺寸不匹配时抛出 `std::invalid_argument`；
   - [x] 转置与矩阵向量乘法的 NumPy 独立对照：Windows Debug 的 12 组输入全部通过，结果位于 `out/validation/dense_matrix/windows-debug/`。
-  - [ ] 补充 Windows Release 的转置与矩阵向量乘法 NumPy 对照；
+  - [x] Windows Release 的转置与矩阵向量乘法 NumPy 对照；
   
 ### 6.4 COO
 
-**进度：`CoordinateMatrix` 实现及 C++ 测试完成；Windows Debug、macOS Debug / Release 的 14 组 SciPy 对照通过。Windows Release 对照待完成。**
+**进度：`CoordinateMatrix` 实现及 C++ 测试完成；Windows / macOS Debug / Release 的 14 组 SciPy 对照通过。Windows Release 对照已通过。**
 
 - [x] 实现：
   - [x] row；
@@ -397,7 +397,7 @@ MiniCAE/
   
 ### 6.5 CSR
 
-**进度：`CompressedSparseRow` 存储、COO → CSR、结构检查及 SpMV 已实现；2026-11-10 macOS Debug / Release 全工程各 67 项 CTest 全部通过，其中 CSR 11 组；CSR SciPy 独立对照在两种配置下各 26 组通过。Windows 新增代码验证待完成。**
+**进度：`CompressedSparseRow` 存储、COO → CSR、结构检查及 SpMV 已实现；Windows / macOS Debug / Release 全工程各 67 项 CTest 通过，其中 CSR 11 组；SciPy 独立对照各 26 组通过。**
 
 - [x] 实现：
   - [x] values；
@@ -430,21 +430,22 @@ $$
 
 ### 6.6 基础矩阵操作
 
-**进度：对角提取、无穷范数与对称性检查已完成，C++ 测试及 macOS Debug / Release 独立对照通过；CSR 转置待选做。**
+**进度：对角提取、无穷范数与对称性检查已完成，C++ 测试及 Windows / macOS Debug / Release 独立对照通过；CSR 转置待选做。**
 
-- [ ] 实现：
+- [x] 实现：
   - [x] 矩阵维度查询；
   - [x] nnz 查询；
   - [x] 对角元素提取；
   - [x] 矩阵无穷范数；
   - [x] 对称性检查；
-  - [ ] CSR 转置（可选扩展）。
+
+- [ ] 可选扩展：CSR 转置。
 
 - [x] 测试：
   - [x] 空形状、非方阵、缺失对角项及空行；
   - [x] 对称性容差边界、缺失对应项与 NaN / Inf；
   - [x] 固定种子稠密参考对照；
-  - [x] macOS Debug / Release 的 26 组 CSR SciPy 对照。
+  - [x] Windows / macOS Debug / Release 的 26 组 CSR SciPy 对照。
 
 CSC 暂不作为 V1.0 核心数据结构；在直接法需要时再决定是否补充。
 
@@ -453,7 +454,7 @@ CSC 暂不作为 V1.0 核心数据结构；在直接法需要时再决定是否�
 - [x] COO → CSR 转换正确。
 - [x] 重复 COO entries 能正确累加。
 - [x] CSR 结构检查能够发现非法 row_ptr 和列索引。
-- [x] SpMV 与 DenseMatrix、NumPy / SciPy 结果一致：macOS Debug / Release 独立对照各 26 组通过。
+- [x] SpMV 与 DenseMatrix、NumPy / SciPy 结果一致：Windows / macOS Debug / Release 独立对照各 26 组通过。
 - [x] 不同矩阵规模下，CSR 存储量符合 (O(nnz+n)) 的预期：行数、nnz 和列数独立变化测试通过。
 - [x] 代码中明确区分数学编号和 0-based 数组索引，首末索引及越界测试通过。
 
@@ -464,7 +465,7 @@ CSC 暂不作为 V1.0 核心数据结构；在直接法需要时再决定是否�
 
 ## 7. Phase 2：标准测试系统与 PDE 矩阵装配
 
-**进度：未开始。**
+**进度：macOS 已验收；Debug / Release 各 76 项 CTest，标准矩阵、Poisson 矩阵、RHS 及解评估独立对照分别为 51、15、24、28 组，均通过。正弦算例二阶收敛；Windows 验证暂缓。**
 
 **课程对应：1.4–1.7、6.4。**
 
@@ -475,17 +476,24 @@ CSC 暂不作为 V1.0 核心数据结构；在直接法需要时再决定是否�
 
 ### 7.2 标准矩阵生成
 
-- [ ] 生成以下矩阵：
-  - [ ] 对角矩阵：基础计算与 Jacobi；
-  - [ ] 三对角矩阵：一维 SPD 系统；
-  - [ ] 五对角矩阵：二维 Poisson；
-  - [ ] 一般非对称矩阵：GMRES；
-  - [ ] 病态矩阵：条件数与预条件实验；
-  - [ ] 块稀疏矩阵：为后续块方法预留测试数据。
+- [x] 生成以下矩阵：
+  - [x] 对角矩阵：基础计算与 Jacobi；
+  - [x] 三对角矩阵：含一维 SPD 标准算例；
+  - [x] 五点模板矩阵：二维 Poisson；
+  - [x] 一般非对称矩阵：固定非对称三对角 GMRES 算例；
+  - [x] 病态矩阵：可控条件数的正对角算例；
+  - [x] 块稀疏矩阵：支持矩形块与空块的块对角拼接。
   
+- [x] 对角与三对角矩阵的空输入、零值、长度异常及非有限值测试。
+- [x] 300 组固定种子参考对照及输入保持测试。
+- [x] macOS Debug / Release 各 51 组 NumPy / SciPy 对照（含非对称、病态及块对角算例）。
+- [ ] Windows Debug / Release 本轮构建、CTest 与独立对照（暂缓）。
+
 测试矩阵应记录维度、nnz、对称性、构造方式和已知性质。不要仅凭矩阵外观断言其正定性。
 
 ### 7.3 已知离散解测试
+
+**进度：统一解评估已完成；macOS Debug / Release 各 28 组 NumPy 对照及全工程各 76 项 CTest 通过。保留 double 计算，非有限输入与运算溢出分别抛出异常；Windows 验证暂缓。**
 
 人为指定：
 
@@ -506,12 +514,14 @@ Ax=b
 $$
 
 - [ ] 比较：
-  - [ ] 相对解误差；
-  - [ ] 绝对残差；
-  - [ ] 相对残差；
-  - [ ] 后向误差；
-  - [ ] 求解器返回的收敛状态。
+  - [x] 相对解误差；
+  - [x] 绝对残差；
+  - [x] 相对残差；
+  - [x] 后向误差；
+  - [ ] 求解器返回的收敛状态（Phase 3 接入后验证）。
   
+线性与二次解析解的离散系统已通过 C++ 残差检查及 SciPy 参考求解；自主求解器尚未实现。
+
 这组测试用于隔离验证线性求解器，不涉及连续 PDE 的离散误差。
 
 ### 7.4 二维 Poisson 离散
@@ -522,17 +532,23 @@ $$
 -\Delta u=f
 $$
 
-- [ ] 实现：
-  - [ ] 二维均匀网格；
-  - [ ] 网格节点到一维 DOF 的映射；
-  - [ ] 内部与边界自由度划分；
-  - [ ] 五点差分 stencil；
-  - [ ] COO entries 生成；
-  - [ ] COO 重复项累加；
-  - [ ] COO → CSR；
-  - [ ] Dirichlet 边界条件处理；
-  - [ ] 自由度消去和 RHS 修正。
+- [x] 实现：
+  - [x] 内部均匀网格步长；
+  - [x] 内部节点到一维 DOF 的映射；
+  - [x] 内部与边界自由度划分；
+  - [x] 五点差分 stencil；
+  - [x] 局部模板条目生成；
+  - [x] 行内排序、重复项累加及零值清理；
+  - [x] 直接 CSR 装配；
+  - [x] 齐次及非零 Dirichlet 边界处理；
+  - [x] 自由度消去和 RHS 修正。
   
+- [x] 空网格、非方形网格、回调顺序、极端偏移及异常测试。
+- [x] macOS Debug / Release 各 15 组 SciPy 矩阵对照。
+
+- [x] RHS 回调、采样坐标、边界贡献及溢出测试。
+- [x] macOS Debug / Release 各 24 组 RHS SciPy 对照与参考求解。
+
 对于内部自由度 (I) 和已知边界自由度 (B)：
 
 $$
@@ -551,24 +567,24 @@ $$
 
 根据解析解计算对应的 (f) 和边界条件，再比较数值解与连续精确解。
 
-- [ ] 验证：
-  - [ ] 网格加密；
-  - [ ] 离散误差；
-  - [ ] 收敛阶；
-  - [ ] 边界处理正确性；
-  - [ ] 求解器容差是否足以观察离散误差。
+- [x] 验证：
+  - [x] 网格加密；
+  - [x] 离散误差；
+  - [x] 收敛阶（正弦解约为 2）；
+  - [x] 边界处理正确性；
+  - [x] SciPy 参考求解真实残差远小于离散误差；自主求解器后续单独验证。
   
 注意：离散已知解测试与连续解析解测试是两种不同验证，不能混为一谈。
 
 ### 7.6 阶段验收
 
-- [ ] 标准矩阵生成正确。
-- [ ] Poisson 五点模板装配正确。
-- [ ] COO → CSR 后矩阵与参考矩阵一致。
-- [ ] Dirichlet 自由度消去和 RHS 修正正确。
-- [ ] 离散已知解测试通过。
-- [ ] 连续解析解测试能够观察合理的网格收敛趋势。
-- [ ] 独立计算真实残差，不只依赖求解器内部收敛标志。
+- [x] 标准矩阵生成正确。
+- [x] Poisson 五点模板装配正确。
+- [x] 装配后的 CSR 矩阵与参考矩阵一致。
+- [x] Dirichlet 自由度消去和 RHS 修正正确。
+- [x] 线性与二次已知解测试通过（SciPy 参考求解）。
+- [x] 连续解析解测试观察到二阶网格收敛。
+- [x] 独立计算参考求解结果的真实残差。
 
 **完成标志：** 形成可重复的标准线性系统与 Poisson
 测试环境，后续所有求解算法共用这一环境。
@@ -1242,7 +1258,7 @@ Phase 10 MPI / OpenMP
 Phase 11 Interview / Project Integration
 ```
 
-**当前进度：Phase 1 基础功能及 macOS 验证完成，Windows 补验待完成。**
+**当前进度：Phase 1 已验收；Phase 2 macOS 已验收，Windows 本轮验证暂缓。**
 
 - [x] Windows Debug / Release 构建及既有模块 CTest。
 - [x] Windows VS 断点调试与 Python 参考环境验证。
@@ -1253,11 +1269,11 @@ Phase 11 Interview / Project Integration
 - [x] macOS Debug / Release 的 CoordinateMatrix SciPy 对照各 14 组。
 - [x] macOS Debug / Release 的 CSR SciPy 对照各 26 组。
 - [x] macOS Python 参考环境验证。
-- [ ] Windows Release 的 Vector、DenseMatrix 与 CoordinateMatrix 独立对照。
-- [ ] Windows Debug / Release 的 CSR 构建、CTest 与 SciPy 对照。
+- [x] Windows Release 的 Vector、DenseMatrix 与 CoordinateMatrix 独立对照。
+- [x] Windows Debug / Release 各 67 项 CTest 及 CSR 各 26 组 SciPy 对照。
 - [x] macOS 断点调试验证。
 
-下一步完成 Windows 补验，再进入 Phase 2 标准测试矩阵。PETSc / MUMPS 留到 Phase 6。
+下一步进入 Phase 3，先准备统一求解器状态与 Jacobi / Gauss-Seidel 接口。Windows 本轮验证待补；PETSc / MUMPS 留到 Phase 6。
 
 ------------------------------------------------------------------------
 

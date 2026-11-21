@@ -1,13 +1,10 @@
 #include "linalg/dense_matrix.hpp"
-#include <limits>
+#include "common/validation.hpp"
 #include <stdexcept>
 
 minicae::DenseMatrix::DenseMatrix(const std::size_t rows, const std::size_t cols, double initial_value)
     : rows_(rows), cols_(cols) {
-    if (cols != 0 && rows > std::numeric_limits<std::size_t>::max() / cols) {
-        throw std::length_error("Matrix dimensions overflow");
-    }
-    data_.resize(rows * cols, initial_value);
+    data_.resize(detail::checked_product(rows, cols, "Matrix dimensions overflow"), initial_value);
 }
 
 std::size_t minicae::DenseMatrix::rows() const noexcept { return rows_; }

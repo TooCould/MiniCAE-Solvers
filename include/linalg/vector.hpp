@@ -44,6 +44,8 @@ namespace minicae {
 
     // L2 范数
     double norm2(const Vector &x);
+    // 无穷范数
+    double norm_inf(const Vector &x);
 
     // 取反
     Vector operator-(const Vector &x);

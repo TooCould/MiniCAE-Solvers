@@ -6,7 +6,9 @@
 
 Phase 0：Windows 构建、运行、断点调试、CTest 和 Python 参考环境验证已通过；macOS Debug / Release 构建、运行、断点调试、CTest 和 Python 参考环境也已验证。
 
-Phase 1：Vector、DenseMatrix、COO、CSR、SpMV 及基础矩阵操作已实现。macOS Debug / Release 各 67 项 CTest 通过；独立对照分别为 Vector 11 组、DenseMatrix 12 + 14 组、COO 14 组、CSR 26 组，均通过。Windows Release 既有模块独立对照及新增 CSR 验证待完成。详见 `docs/MiniCAE-Solvers-Framework.md`。
+Phase 1：Vector、DenseMatrix、COO、CSR、SpMV 及基础矩阵操作已实现。Windows / macOS Debug / Release 各 67 项 CTest 通过；独立对照分别为 Vector 11 组、DenseMatrix 12 + 14 组、COO 14 组、CSR 26 组，均通过。Windows Release 既有模块独立对照及新增 CSR 验证也已通过，Phase 1 已验收。详见 `docs/MiniCAE-Solvers-Framework.md`。
+
+Phase 2：macOS 已验收，标准矩阵、块对角拼接、Poisson 模板装配及非零边界 RHS 已实现。Debug / Release 各 76 项 CTest 通过；标准矩阵、Poisson 矩阵与 RHS 独立对照分别为 51、15、24 组，正弦解参考求解观察到二阶收敛。解评估模块各 28 组 NumPy 对照通过。Windows 本轮验证暂缓。
 
 ## Visual Studio 文件夹开发
 
@@ -35,12 +37,13 @@ MiniCAE-Solvers (Windows Debug): C++17 startup OK
 在 Visual Studio 的 x64 Native Tools 命令提示符（CMD）中执行。命令行还需可找到 CMake、CTest 和 Ninja；VS 的 C++ CMake 工具包含这些程序，VS 界面会负责设置构建环境。
 
 ```bat
-cmake --preset windows-debug
+set VSLANG=1033
+cmake --preset windows-debug --fresh
 cmake --build --preset windows-debug
 ctest --preset windows-debug
 ```
 
-需要 Release 时，将三条命令中的 `windows-debug` 均替换为 `windows-release`。
+Windows Debug 使用上述方式重新配置；验证单个模块时，在构建命令后添加 `--target 目标名`。Release 将 `windows-debug` 替换为 `windows-release`。
 
 ### macOS
 
@@ -99,6 +102,8 @@ python -m venv .venv
 在 VS 的 x64 Native Tools 命令提示符中、项目根目录下执行：
 
 ```bat
+set VSLANG=1033
+cmake --preset windows-debug --fresh
 cmake --build --preset windows-debug --target export_vector
 .venv\Scripts\python.exe python\validation\check_vector.py --exe out\build\windows-debug\export_vector.exe --output-dir out\validation\vector\windows-debug
 ```
@@ -116,7 +121,7 @@ macOS 首次构建前先执行 `cmake --preset macos-debug`。验证 Release 时
 
 成功时显示 `Vector NumPy validation: PASS (11 cases)`。输入、C++ 结果、NumPy 结果与成功汇总 `summary.csv` 保存在指定的输出目录；失败时脚本返回非零退出码，且不保留上一次的成功汇总。
 
-当前对照程序的 Windows Debug / Release 构建与手算样例输出已验证；Windows Debug 的 11 组 NumPy 独立对照已通过，结果保存于 `out/validation/vector/windows-debug/`。macOS Debug / Release 的 11 组对照均已通过；Windows Release 对照待完成。NaN、无穷值及异常行为仍由 C++ CTest 覆盖，本脚本对照有限输入下的数值结果。
+当前对照程序的 Windows Debug / Release 构建与手算样例输出已验证；Windows Debug 的 11 组 NumPy 独立对照已通过，结果保存于 `out/validation/vector/windows-debug/`。macOS Debug / Release 的 11 组对照均已通过；Windows Release 对照已通过。NaN、无穷值及异常行为仍由 C++ CTest 覆盖，本脚本对照有限输入下的数值结果。
 
 ## DenseMatrix 转置与矩阵向量乘法的 NumPy 对照
 
@@ -125,6 +130,8 @@ macOS 首次构建前先执行 `cmake --preset macos-debug`。验证 Release 时
 ### Windows CMD
 
 ```bat
+set VSLANG=1033
+cmake --preset windows-debug --fresh
 cmake --build --preset windows-debug --target export_dense_matrix
 .venv\Scripts\python.exe python\validation\check_dense_matrix.py --exe out\build\windows-debug\export_dense_matrix.exe --output-dir out\validation\dense_matrix\windows-debug
 ```
@@ -138,7 +145,7 @@ cmake --build --preset macos-debug --target export_dense_matrix
 ./.venv/bin/python python/validation/check_dense_matrix.py --exe out/build/macos-debug/export_dense_matrix --output-dir out/validation/dense_matrix/macos-debug
 ```
 
-首次配置先执行 `cmake --preset macos-debug`。成功时显示 `DenseMatrix NumPy validation: PASS (12 cases)`，输入、C++ 结果、NumPy 结果及成功汇总保存在指定输出目录。Windows Debug 的 12 组 NumPy 对照已通过，结果位于 `out/validation/dense_matrix/windows-debug/`。macOS Debug / Release 的 12 组对照均已通过；Windows Release 对照待完成。
+首次配置先执行 `cmake --preset macos-debug`。成功时显示 `DenseMatrix NumPy validation: PASS (12 cases)`，输入、C++ 结果、NumPy 结果及成功汇总保存在指定输出目录。Windows Debug 的 12 组 NumPy 对照已通过，结果位于 `out/validation/dense_matrix/windows-debug/`。macOS Debug / Release 的 12 组对照均已通过；Windows Release 对照已通过。
 
 ### 矩阵乘矩阵
 
@@ -147,6 +154,8 @@ cmake --build --preset macos-debug --target export_dense_matrix
 Windows CMD：
 
 ```bat
+set VSLANG=1033
+cmake --preset windows-debug --fresh
 cmake --build --preset windows-debug --target export_dense_matrix
 .venv\Scripts\python.exe python\validation\check_dense_matrix.py --matmul --exe out\build\windows-debug\export_dense_matrix.exe --output-dir out\validation\dense_matrix\windows-debug
 ```
@@ -158,7 +167,7 @@ cmake --build --preset macos-debug --target export_dense_matrix
 ./.venv/bin/python python/validation/check_dense_matrix.py --matmul --exe out/build/macos-debug/export_dense_matrix --output-dir out/validation/dense_matrix/macos-debug
 ```
 
-成功时显示 `DenseMatrix matmul NumPy validation: PASS (14 cases)`。矩阵乘矩阵的记录使用 `matmul_` 文件名前缀，成功汇总为 `summary_matmul.csv`，与此前的 12 组结果分别保存。Windows Debug / Release 的 C++ 测试与手算导出已通过；Windows Debug 的 14 组 NumPy 对照已验收，结果保存于 `out/validation/dense_matrix/windows-debug/summary_matmul.csv`。macOS Debug / Release 的 14 组对照均已通过；Windows Release 对照待完成。
+成功时显示 `DenseMatrix matmul NumPy validation: PASS (14 cases)`。矩阵乘矩阵的记录使用 `matmul_` 文件名前缀，成功汇总为 `summary_matmul.csv`，与此前的 12 组结果分别保存。Windows Debug / Release 的 C++ 测试与手算导出已通过；Windows Debug 的 14 组 NumPy 对照已验收，结果保存于 `out/validation/dense_matrix/windows-debug/summary_matmul.csv`。macOS Debug / Release 的 14 组对照均已通过；Windows Release 对照已通过。
 
 ## CoordinateMatrix 与 SciPy COO 独立对照
 
@@ -169,6 +178,8 @@ Python 脚本从同一份原始输入独立构造 SciPy `coo_matrix`，执行 `s
 ### Windows CMD
 
 ```bat
+set VSLANG=1033
+cmake --preset windows-debug --fresh
 cmake --build --preset windows-debug --target export_coordinate_matrix
 .venv\Scripts\python.exe python\validation\check_coordinate_matrix.py --exe out\build\windows-debug\export_coordinate_matrix.exe --output-dir out\validation\coordinate_matrix\windows-debug
 ```
@@ -184,7 +195,7 @@ cmake --build --preset macos-debug --target export_coordinate_matrix
 
 14 组输入覆盖空形状、无序条目、多个重复项、完全抵消、中间和为零、显式零值、空行、超过 `2^53` 的大坐标及固定种子随机输入。重复项使用整数或可精确表示的小数，避免将不同浮点求和顺序混为坐标整理错误。
 
-成功时显示 `CoordinateMatrix SciPy validation: PASS (14 cases)`。输出目录保存每组原始输入、`*_cpp.csv`、`*_scipy.csv` 和成功汇总 `summary.csv`。失败时脚本返回非零退出码并移除旧成功汇总。Windows Debug / Release 导出程序已编译并通过手算和大坐标 CSV 检查；Windows Debug 的 14 组 SciPy 对照已验收，结果位于 `out/validation/coordinate_matrix/windows-debug/`；macOS Debug / Release 的 14 组对照均已通过；Windows Release 对照待完成。
+成功时显示 `CoordinateMatrix SciPy validation: PASS (14 cases)`。输出目录保存每组原始输入、`*_cpp.csv`、`*_scipy.csv` 和成功汇总 `summary.csv`。失败时脚本返回非零退出码并移除旧成功汇总。Windows Debug / Release 导出程序已编译并通过手算和大坐标 CSV 检查；Windows Debug 的 14 组 SciPy 对照已验收，结果位于 `out/validation/coordinate_matrix/windows-debug/`；macOS Debug / Release 的 14 组对照均已通过；Windows Release 对照已通过。
 
 ## CSR 转换与基础操作的 SciPy 独立对照
 
@@ -193,6 +204,8 @@ cmake --build --preset macos-debug --target export_coordinate_matrix
 ### Windows CMD
 
 ```bat
+set VSLANG=1033
+cmake --preset windows-debug --fresh
 cmake --build --preset windows-debug --target export_compressed_sparse_row
 .venv\Scripts\python.exe python\validation\check_compressed_sparse_row.py --exe out\build\windows-debug\export_compressed_sparse_row.exe --output-dir out\validation\compressed_sparse_row\windows-debug
 ```
@@ -206,4 +219,104 @@ cmake --build --preset macos-debug --target export_compressed_sparse_row
 
 首次构建前先执行对应的 `cmake --preset`。Release 将命令中的 `debug` 替换为 `release`。
 
-成功时显示 `CSR SciPy validation: PASS (26 cases)`，输入、C++ 结果、SciPy 结果和 `summary.csv` 保存在指定目录。macOS Debug / Release 各 26 组已通过；Windows 待验证。
+成功时显示 `CSR SciPy validation: PASS (26 cases)`，输入、C++ 结果、SciPy 结果和 `summary.csv` 保存在指定目录。Windows / macOS Debug / Release 各 26 组已通过。
+
+## 标准矩阵的 NumPy / SciPy 独立对照
+
+`export_standard_matrices` 对照对角矩阵、三对角矩阵、固定非对称算例、病态对角矩阵及块对角拼接的 CSR 结构与数值；51 组覆盖空矩阵、零值、矩形块及随机矩阵，并检查 SPD 特征值、非对称算例性质、病态算例条件数及块矩阵向量乘积。
+
+### Windows CMD
+
+```bat
+set VSLANG=1033
+cmake --preset windows-debug --fresh
+cmake --build --preset windows-debug --target test_standard_matrices test_block_diagonal_matrix export_standard_matrices
+ctest --preset windows-debug -L "standard_matrices|block_diagonal"
+.venv\Scripts\python.exe python\validation\check_standard_matrices.py --exe out\build\windows-debug\export_standard_matrices.exe --output-dir out\validation\standard_matrices\windows-debug
+```
+
+### macOS 终端
+
+```sh
+cmake --preset macos-debug
+cmake --build --preset macos-debug --target test_standard_matrices test_block_diagonal_matrix export_standard_matrices
+ctest --preset macos-debug -L "standard_matrices|block_diagonal"
+./.venv/bin/python python/validation/check_standard_matrices.py --exe out/build/macos-debug/export_standard_matrices --output-dir out/validation/standard_matrices/macos-debug
+```
+
+Release 将命令中的 `debug` 替换为 `release`。CTest 筛选预期 2 项通过；成功时显示 `Standard matrices SciPy validation: PASS (51 cases)`。输入、C++ 结果、SciPy 参考及 `summary.csv` 保存在指定目录；失败返回非零状态并移除旧成功汇总。
+
+## 二维 Poisson 矩阵的 SciPy 独立对照
+
+`export_poisson_matrix` 导出单位正方形上齐次 Dirichlet 边界的五点差分矩阵，与 SciPy Kronecker 和独立对照。15 组覆盖空网格、单行、单列、非方形及较大网格，并检查小矩阵的已知特征值。
+
+### Windows CMD
+
+```bat
+set VSLANG=1033
+cmake --preset windows-debug --fresh
+cmake --build --preset windows-debug --target test_poisson_matrix export_poisson_matrix
+ctest --preset windows-debug -L poisson
+.venv\Scripts\python.exe python\validation\check_poisson_matrix.py --exe out\build\windows-debug\export_poisson_matrix.exe --output-dir out\validation\poisson_matrix\windows-debug
+```
+
+### macOS 终端
+
+```sh
+cmake --preset macos-debug
+cmake --build --preset macos-debug --target test_poisson_matrix export_poisson_matrix
+ctest --preset macos-debug -L poisson
+./.venv/bin/python python/validation/check_poisson_matrix.py --exe out/build/macos-debug/export_poisson_matrix --output-dir out/validation/poisson_matrix/macos-debug
+```
+
+Release 将命令中的 `debug` 替换为 `release`。CTest 筛选预期 1 项通过；独立对照成功时显示 `Poisson matrix SciPy validation: PASS (15 cases)`。输入、C++ 结果、SciPy 参考和汇总保存在指定目录。macOS 两种配置已通过，Windows 暂缓验证。
+
+## Poisson 右端项与网格收敛验证
+
+`export_poisson_rhs` 导出实际 C++ 矩阵与 RHS，Python 独立检查源项及非零边界贡献，并用 SciPy 求解。24 组覆盖线性解、二次解和正弦解；后者在 7、15、31、63 阶内部网格上检验二阶收敛。当前求解由 SciPy 完成，自主求解器待后续实现。
+
+### Windows CMD
+
+```bat
+set VSLANG=1033
+cmake --preset windows-debug --fresh
+cmake --build --preset windows-debug --target test_poisson_rhs export_poisson_rhs
+ctest --preset windows-debug -L rhs
+.venv\Scripts\python.exe python\validation\check_poisson_rhs.py --exe out\build\windows-debug\export_poisson_rhs.exe --output-dir out\validation\poisson_rhs\windows-debug
+```
+
+### macOS 终端
+
+```sh
+cmake --preset macos-debug
+cmake --build --preset macos-debug --target test_poisson_rhs export_poisson_rhs
+ctest --preset macos-debug -L rhs
+./.venv/bin/python python/validation/check_poisson_rhs.py --exe out/build/macos-debug/export_poisson_rhs --output-dir out/validation/poisson_rhs/macos-debug
+```
+
+Release 将命令中的 `debug` 替换为 `release`。成功时显示 `Poisson RHS SciPy validation: PASS (24 cases)`；指定目录保存输入、C++ 与 SciPy 数据、解与残差汇总及 `convergence.csv`。失败返回非零状态并清除旧成功汇总。
+
+## 解评估指标的 NumPy 独立对照
+
+`export_solution_metrics` 调用实际 C++ 评估函数，独立对照绝对与相对残差、后向误差及可选已知解误差。28 组覆盖空输入、非方阵、零分母、已知解与固定种子随机系统；非法输入和溢出由 CTest 验证。
+
+### Windows CMD
+
+```bat
+set VSLANG=1033
+cmake --preset windows-debug --fresh
+cmake --build --preset windows-debug --target test_solution_metrics export_solution_metrics
+ctest --preset windows-debug -L solution_metrics
+.venv\Scripts\python.exe python\validation\check_solution_metrics.py --exe out\build\windows-debug\export_solution_metrics.exe --output-dir out\validation\solution_metrics\windows-debug
+```
+
+### macOS 终端
+
+```sh
+cmake --preset macos-debug
+cmake --build --preset macos-debug --target test_solution_metrics export_solution_metrics
+ctest --preset macos-debug -L solution_metrics
+./.venv/bin/python python/validation/check_solution_metrics.py --exe out/build/macos-debug/export_solution_metrics --output-dir out/validation/solution_metrics/macos-debug
+```
+
+Release 将命令中的 `debug` 替换为 `release`。CTest 筛选预期 4 项通过；独立对照显示 `Solution metrics NumPy validation: PASS (28 cases)`。指定目录保留输入、C++ 与 NumPy 结果及 `summary.csv`，失败时删除旧成功汇总。当前使用 double，中间溢出明确报错，不保证极端范围下仍可计算比值。macOS 两种配置已通过，Windows 暂缓验证。

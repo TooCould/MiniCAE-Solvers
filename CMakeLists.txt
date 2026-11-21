@@ -4,6 +4,17 @@ project(MiniCAE_Solvers VERSION 0.1.0 LANGUAGES CXX)
 
 add_executable(minicae_demo
     src/main.cpp
+    src/linalg/solution_metrics.cpp
+    include/linalg/solution_metrics.hpp
+    applications/matrices/standard_matrices.cpp
+    applications/matrices/standard_matrices.hpp
+    applications/assembly/stencil_assembly.cpp
+    applications/assembly/stencil_assembly.hpp
+    applications/assembly/detail/csr_assembly.hpp
+    applications/poisson/poisson_matrix.cpp
+    applications/poisson/poisson_matrix.hpp
+    applications/poisson/poisson_rhs.cpp
+    applications/poisson/poisson_rhs.hpp
     src/linalg/vector.cpp
     src/linalg/dense_matrix.cpp
     src/linalg/coordinate_matrix.cpp
@@ -38,6 +49,84 @@ endif()
 
 include(CTest)
 if(BUILD_TESTING)
+    add_executable(test_block_diagonal_matrix tests/applications/test_block_diagonal_matrix.cpp
+        applications/matrices/standard_matrices.cpp src/linalg/compressed_sparse_row.cpp
+        src/linalg/coordinate_matrix.cpp src/linalg/vector.cpp)
+    target_include_directories(test_block_diagonal_matrix PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    set_target_properties(test_block_diagonal_matrix PROPERTIES
+        CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES CXX_EXTENSIONS NO)
+    if(MSVC)
+        target_compile_options(test_block_diagonal_matrix PRIVATE /W4 /utf-8 /EHsc)
+    else()
+        target_compile_options(test_block_diagonal_matrix PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME block_diagonal_matrix COMMAND test_block_diagonal_matrix)
+    set_tests_properties(block_diagonal_matrix PROPERTIES LABELS "applications;block_diagonal" TIMEOUT 10)
+    add_executable(test_csr_assembly tests/applications/test_csr_assembly.cpp
+        src/linalg/compressed_sparse_row.cpp src/linalg/coordinate_matrix.cpp src/linalg/vector.cpp)
+    target_include_directories(test_csr_assembly PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    set_target_properties(test_csr_assembly PROPERTIES
+        CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES CXX_EXTENSIONS NO)
+    if(MSVC)
+        target_compile_options(test_csr_assembly PRIVATE /W4 /utf-8 /EHsc)
+    else()
+        target_compile_options(test_csr_assembly PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME csr_assembly COMMAND test_csr_assembly)
+    set_tests_properties(csr_assembly PROPERTIES LABELS "applications;assembly" TIMEOUT 10)
+    add_executable(export_solution_metrics tests/linalg/export_solution_metrics.cpp
+        src/linalg/solution_metrics.cpp src/linalg/compressed_sparse_row.cpp
+        src/linalg/coordinate_matrix.cpp src/linalg/vector.cpp)
+    target_include_directories(export_solution_metrics PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    set_target_properties(export_solution_metrics PROPERTIES
+        CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES CXX_EXTENSIONS NO)
+    if(MSVC)
+        target_compile_options(export_solution_metrics PRIVATE /W4 /utf-8 /EHsc)
+    else()
+        target_compile_options(export_solution_metrics PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_executable(test_solution_metrics tests/linalg/test_solution_metrics.cpp
+        src/linalg/solution_metrics.cpp src/linalg/compressed_sparse_row.cpp
+        src/linalg/coordinate_matrix.cpp src/linalg/vector.cpp)
+    target_include_directories(test_solution_metrics PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    set_target_properties(test_solution_metrics PROPERTIES
+        CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES CXX_EXTENSIONS NO)
+    if(MSVC)
+        target_compile_options(test_solution_metrics PRIVATE /W4 /utf-8 /EHsc)
+    else()
+        target_compile_options(test_solution_metrics PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    foreach(metric_case IN ITEMS normal zeros invalid_inputs overflows)
+        add_test(NAME solution_metrics_${metric_case} COMMAND test_solution_metrics ${metric_case})
+        set_tests_properties(solution_metrics_${metric_case} PROPERTIES LABELS "linalg;solution_metrics" TIMEOUT 10)
+    endforeach()
+    foreach(matrix_tool IN ITEMS test_standard_matrices export_standard_matrices
+            test_poisson_matrix export_poisson_matrix test_poisson_rhs export_poisson_rhs)
+        add_executable(${matrix_tool} tests/applications/${matrix_tool}.cpp
+            applications/assembly/stencil_assembly.cpp
+            applications/poisson/poisson_matrix.cpp
+            applications/poisson/poisson_rhs.cpp
+            applications/matrices/standard_matrices.cpp src/linalg/compressed_sparse_row.cpp
+            src/linalg/coordinate_matrix.cpp src/linalg/vector.cpp)
+        target_include_directories(${matrix_tool} PRIVATE
+            "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/include")
+        set_target_properties(${matrix_tool} PROPERTIES
+            CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES CXX_EXTENSIONS NO)
+        if(MSVC)
+            target_compile_options(${matrix_tool} PRIVATE /W4 /utf-8 /EHsc)
+        else()
+            target_compile_options(${matrix_tool} PRIVATE -Wall -Wextra -Wpedantic)
+        endif()
+    endforeach()
+    add_test(NAME poisson_rhs COMMAND test_poisson_rhs)
+    set_tests_properties(poisson_rhs PROPERTIES LABELS "applications;poisson;rhs" TIMEOUT 10)
+    add_test(NAME poisson_matrix COMMAND test_poisson_matrix)
+    set_tests_properties(poisson_matrix PROPERTIES LABELS "applications;poisson" TIMEOUT 10)
+    add_test(NAME standard_matrices COMMAND test_standard_matrices)
+    set_tests_properties(standard_matrices PROPERTIES LABELS "applications;standard_matrices" TIMEOUT 10)
+
     add_executable(export_compressed_sparse_row tests/linalg/export_compressed_sparse_row.cpp
         src/linalg/compressed_sparse_row.cpp src/linalg/coordinate_matrix.cpp src/linalg/vector.cpp)
     target_include_directories(export_compressed_sparse_row PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
