@@ -10,6 +10,10 @@ Phase 1：Vector、DenseMatrix、COO、CSR、SpMV 及基础矩阵操作已实现
 
 Phase 2：macOS 已验收，标准矩阵、块对角拼接、Poisson 模板装配及非零边界 RHS 已实现。Debug / Release 各 76 项 CTest 通过；标准矩阵、Poisson 矩阵与 RHS 独立对照分别为 51、15、24 组，正弦解参考求解观察到二阶收敛。解评估模块各 28 组 NumPy 对照通过。Windows 本轮验证暂缓。
 
+Phase 3：Jacobi / Gauss-Seidel / CG / GMRES(m) 已在 macOS 验收。Debug / Release 全工程各 82 项 CTest 通过。独立数值对照覆盖 Jacobi 和 GS 各 21 组、CG 26 组、Arnoldi 13 组、GMRES 18 组。Windows 验证暂缓。
+
+Phase 4：已开始 Jacobi 预条件器。已提供统一的 setup / apply 接口约定和对角提取，apply 的逐元素缩放待实现。
+
 ## Visual Studio 文件夹开发
 
 1. 使用“文件 → 打开 → 文件夹”打开项目根目录。
@@ -320,3 +324,131 @@ ctest --preset macos-debug -L solution_metrics
 ```
 
 Release 将命令中的 `debug` 替换为 `release`。CTest 筛选预期 4 项通过；独立对照显示 `Solution metrics NumPy validation: PASS (28 cases)`。指定目录保留输入、C++ 与 NumPy 结果及 `summary.csv`，失败时删除旧成功汇总。当前使用 double，中间溢出明确报错，不保证极端范围下仍可计算比值。macOS 两种配置已通过，Windows 暂缓验证。
+
+
+## Jacobi 的 NumPy / SciPy 独立对照
+
+`export_jacobi` 导出实际 C++ 解、状态及指标历史。Python 用稠密 NumPy 独立迭代，逐轮检查指标，并用 SciPy 参考解和独立真实残差检查收敛系统。21 组覆盖手算、零轮预算、初值收敛、容差等号、零 RHS、有限发散、随机非对称对角占优矩阵及三种 Poisson 网格。空系统、非法输入、拒绝别名和除法溢出由 C++ 测试覆盖。
+
+### Windows CMD
+
+```bat
+set VSLANG=1033
+cmake --preset windows-debug --fresh
+cmake --build --preset windows-debug --target test_jacobi_validation export_jacobi
+ctest --preset windows-debug -L jacobi
+.venv\Scripts\python.exe python\validation\check_jacobi.py --exe out\build\windows-debug\export_jacobi.exe --output-dir out\validation\jacobi\windows-debug
+```
+
+### macOS 终端
+
+```sh
+cmake --preset macos-debug
+cmake --build --preset macos-debug --target test_jacobi_validation export_jacobi
+ctest --preset macos-debug -L jacobi
+./.venv/bin/python python/validation/check_jacobi.py --exe out/build/macos-debug/export_jacobi --output-dir out/validation/jacobi/macos-debug
+```
+
+Release 将命令中的 `debug` 替换为 `release`。成功输出 `Jacobi NumPy/SciPy validation: PASS (21 cases)`；输出目录保存输入、C++ 输出、NumPy 指标历史和 `summary.json`，失败删除旧成功汇总。Windows 本轮验证继续暂缓。
+
+
+### Gauss-Seidel 对照
+
+复用上述导出程序与脚本，指定 `--method gauss_seidel`。Python 参考通过 SciPy 下三角求解执行每轮更新，独立对照前向 GS 的解及指标历史；同样包含 21 组输入。
+
+Windows CMD：
+
+```bat
+set VSLANG=1033
+cmake --preset windows-debug --fresh
+cmake --build --preset windows-debug --target test_jacobi_validation export_jacobi
+ctest --preset windows-debug -L "jacobi|gauss_seidel"
+.venv\Scripts\python.exe python\validation\check_jacobi.py --method gauss_seidel --exe out\build\windows-debug\export_jacobi.exe --output-dir out\validation\gauss_seidel\windows-debug
+```
+
+macOS 终端：
+
+```sh
+cmake --preset macos-debug
+cmake --build --preset macos-debug --target test_jacobi_validation export_jacobi
+ctest --preset macos-debug -L "jacobi|gauss_seidel"
+./.venv/bin/python python/validation/check_jacobi.py --method gauss_seidel --exe out/build/macos-debug/export_jacobi --output-dir out/validation/gauss_seidel/macos-debug
+```
+
+Release 将 `debug` 替换为 `release`。成功输出 `Gauss-Seidel NumPy/SciPy validation: PASS (21 cases)`。macOS 两种配置已通过，Windows 暂缓验证。
+
+
+### CG 对照
+
+复用 `export_jacobi`，指定 `cg` 导出实际解、状态和真实指标历史。独立稠密 NumPy CG 对照轨迹，SciPy CG 与直接解交叉检查最终解；26 组包含不同初值、不同条件数的 SPD 系统、Poisson、预算与容差边界、非正曲率。舍入敏感案例检查前期轨迹和最终解，不要求后期轨迹或迭代次数一致；所有案例均独立核对最终真实指标。非法输入、空系统、内积下溢、运算溢出和中断保留状态由 C++ 测试覆盖。
+
+Windows CMD：
+
+```bat
+set VSLANG=1033
+cmake --preset windows-debug --fresh
+cmake --build --preset windows-debug --target test_cg_validation export_jacobi
+ctest --preset windows-debug -L cg
+.venv\Scripts\python.exe python\validation\check_cg.py --exe out\build\windows-debug\export_jacobi.exe --output-dir out\validation\cg\windows-debug
+```
+
+macOS 终端：
+
+```sh
+cmake --preset macos-debug
+cmake --build --preset macos-debug --target test_cg_validation export_jacobi
+ctest --preset macos-debug -L cg
+./.venv/bin/python python/validation/check_cg.py --exe out/build/macos-debug/export_jacobi --output-dir out/validation/cg/macos-debug
+```
+
+Release 将 `debug` 替换为 `release`。成功输出 `CG NumPy/SciPy validation: PASS (26 cases)`；输出目录保存输入、C++ 输出、NumPy 历史和成功汇总。macOS 两种配置已通过，Windows 暂缓验证。
+
+
+### Arnoldi 单步对照
+
+13 组覆盖零矩阵、恒等矩阵、完整基、微小余量及随机非对称矩阵/不同基数量。NumPy 用稠密投影独立检查 Hessenberg 列、重构关系和新基正交性；C++ 测试覆盖多步精确算例、输入不变、非法输入及溢出。单遍 MGS 的有限精度正交性仍取决于问题条件，不增加重正交或近零阈值。
+
+Windows CMD：
+
+```bat
+set VSLANG=1033
+cmake --preset windows-debug --fresh
+cmake --build --preset windows-debug --target test_arnoldi_validation export_arnoldi
+ctest --preset windows-debug -L arnoldi
+.venv\Scripts\python.exe python\validation\check_arnoldi.py --exe out\build\windows-debug\export_arnoldi.exe --output-dir out\validation\arnoldi\windows-debug
+```
+
+macOS 终端：
+
+```sh
+cmake --preset macos-debug
+cmake --build --preset macos-debug --target test_arnoldi_validation export_arnoldi
+ctest --preset macos-debug -L arnoldi
+./.venv/bin/python python/validation/check_arnoldi.py --exe out/build/macos-debug/export_arnoldi --output-dir out/validation/arnoldi/macos-debug
+```
+
+Release 将 `debug` 替换为 `release`。成功输出 `Arnoldi NumPy validation: PASS (13 cases)`；输出目录保存输入、C++ 输出和成功汇总。macOS 两种配置已通过，Windows 暂缓验证。
+
+### GMRES(m) 独立对照
+
+在项目根目录运行下列命令。macOS 使用 Bash 或 Zsh。
+
+```bash
+cmake --preset macos-debug
+cmake --build --preset macos-debug
+ctest --preset macos-debug -L gmres --output-on-failure
+./.venv/bin/python python/validation/check_gmres.py out/build/macos-debug/test_gmres_validation
+```
+
+Windows 使用 Visual Studio 开发者 PowerShell。
+
+```powershell
+cmake --preset windows-debug
+cmake --build --preset windows-debug
+ctest --preset windows-debug -L gmres --output-on-failure
+.\.venv\Scripts\python.exe python\validation\check_gmres.py out\build\windows-debug\test_gmres_validation.exe
+```
+
+Release 将命令中的 `debug` 换成 `release`。C++ 测试覆盖提前停止、奇异系统、非法输入和重启。
+Python 脚本读取同一测试程序的标准输出，在一个三阶非对称系统上组合 3 种重启长度与 6 种迭代预算。
+NumPy 分周期求解最小二乘问题，SciPy 对照非零预算下的解、内迭代数和停止状态。成功时输出 `18 cases passed`。

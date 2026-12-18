@@ -57,20 +57,20 @@ void overflows(){
     const double max=std::numeric_limits<double>::max();
     const CompressedSparseRow identity(1,1,{0,1},{0},{1});
     const Vector exact{-max};
-    throws<std::overflow_error>([&]{evaluate_solution(identity,Vector{0},Vector{max},&exact);},"x - x_exact");
+    throws<std::overflow_error>([&]{evaluate_solution(identity,Vector{0},Vector{max},&exact);},"solution error L2");
     const Vector exact2{0,0};
     throws<std::overflow_error>([&]{evaluate_solution(CompressedSparseRow(2,2),Vector{0,0},Vector{max,max},&exact2);},"solution error L2");
     const Vector big_exact{max,max};
     throws<std::overflow_error>([&]{evaluate_solution(CompressedSparseRow(2,2),Vector{0,0},big_exact,&big_exact);},"exact solution L2");
     throws<std::overflow_error>([&]{evaluate_solution(CompressedSparseRow(2,0),Vector{max,max},Vector{});},"RHS L2");
-    throws<std::overflow_error>([&]{evaluate_solution(CompressedSparseRow(1,1,{0,1},{0},{max}),Vector{0},Vector{2});},"A * x");
-    // Inf - Inf during a row sum is diagnosed at the multiplication/accumulation stage.
-    throws<std::overflow_error>([&]{evaluate_solution(CompressedSparseRow(1,2,{0,2},{0,1},{max,-max}),Vector{0},Vector{2,2});},"A * x");
-    throws<std::overflow_error>([&]{evaluate_solution(identity,Vector{max},Vector{-max});},"b - A * x");
+    throws<std::overflow_error>([&]{evaluate_solution(CompressedSparseRow(1,1,{0,1},{0},{max}),Vector{0},Vector{2});},"residual L2");
+    // 中间乘积/行和产生的 Inf 或 NaN，统一在残差范数阶段拒绝。
+    throws<std::overflow_error>([&]{evaluate_solution(CompressedSparseRow(1,2,{0,2},{0,1},{max,-max}),Vector{0},Vector{2,2});},"residual L2");
+    throws<std::overflow_error>([&]{evaluate_solution(identity,Vector{max},Vector{-max});},"residual L2");
     throws<std::overflow_error>([&]{evaluate_solution(CompressedSparseRow(2,2,{0,1,2},{0,1},{1,1}),Vector{0,0},Vector{max,max});},"residual L2");
     throws<std::overflow_error>([&]{evaluate_solution(CompressedSparseRow(1,2,{0,2},{0,1},{max,max}),Vector{0},Vector{0,0});},"row-sum");
-    throws<std::overflow_error>([&]{evaluate_solution(CompressedSparseRow(1,2,{0,1},{0},{max}),Vector{0},Vector{0,2});},"denominator multiplication");
-    throws<std::overflow_error>([&]{evaluate_solution(CompressedSparseRow(1,1,{0,1},{0},{max}),Vector{max/2},Vector{1});},"denominator addition");
+    throws<std::overflow_error>([&]{evaluate_solution(CompressedSparseRow(1,2,{0,1},{0},{max}),Vector{0},Vector{0,2});},"denominator overflow");
+    throws<std::overflow_error>([&]{evaluate_solution(CompressedSparseRow(1,1,{0,1},{0},{max}),Vector{max/2},Vector{1});},"denominator overflow");
     const Vector tiny_exact{std::numeric_limits<double>::min()};
     throws<std::overflow_error>([&]{evaluate_solution(identity,Vector{0},Vector{max},&tiny_exact);},"relative solution error division");
     throws<std::overflow_error>([&]{evaluate_solution(identity,Vector{std::numeric_limits<double>::min()},Vector{max});},"relative residual division");

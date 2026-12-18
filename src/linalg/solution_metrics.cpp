@@ -2,6 +2,7 @@
 #include "common/numeric.hpp"
 
 #include <stdexcept>
+#include <utility>
 
 namespace minicae {
     namespace {
@@ -16,7 +17,6 @@ namespace minicae {
 
     SolutionMetrics evaluate_solution(const CompressedSparseRow &A, const Vector &b,
                                       const Vector &x, const Vector *x_exact) {
-        using detail::checked_result;
         // 支持非方阵；b.size()==A.rows()，x.size()==A.cols()。
         // 尺寸不匹配，或 A.values()/b/x/已知解含 NaN/Inf：std::invalid_argument。
         if (A.cols() != x.size() || A.rows() != b.size()) {
@@ -33,12 +33,23 @@ namespace minicae {
         if (x_exact) {
             detail::ensure_finite(*x_exact, "evaluate_solution: exact solution entries must be finite");
         }
+        return detail::evaluate_solution_validated(A, b, x, detail::fixed_norms(A, b), x_exact);
+    }
+
+    detail::FixedNorms detail::fixed_norms(const CompressedSparseRow &A, const Vector &b) {
+        // 在使用各范数时检查溢出，保留原有的异常报告顺序。
+        return {norm2(b), norm_inf(b), norm_inf(A)};
+    }
+
+    SolutionMetrics detail::evaluate_solution_validated(const CompressedSparseRow &A, const Vector &b,
+                                                        const Vector &x, const FixedNorms &norms,
+                                                        const Vector *x_exact, Vector *residual) {
+        using detail::checked_result;
         SolutionMetrics metrics;
         // x_exact 非空时须指向有效向量，且其长度等于 x.size()。
         if (x_exact) {
             metrics.solution_error.emplace();
-            const auto difference = checked_result(
-                x - *x_exact, "evaluate_solution: x - x_exact produced NaN/Inf");
+            const auto difference = x - *x_exact;
             const double abs_err = checked_result(
                 norm2(difference), "evaluate_solution: solution error L2 norm overflow");
             const double l2_exact = checked_result(
@@ -47,10 +58,9 @@ namespace minicae {
             metrics.solution_error->relative_error = metric_ratio(
                 abs_err, l2_exact, "evaluate_solution: relative solution error division overflow");
         }
-        const double norm2_b = checked_result(norm2(b), "evaluate_solution: RHS L2 norm overflow");
-        const auto product = checked_result(
-            A * x, "evaluate_solution: A * x produced NaN/Inf during multiplication or accumulation");
-        const auto vec_res = checked_result(b - product, "evaluate_solution: b - A * x produced NaN/Inf");
+        const double norm2_b = checked_result(norms.b_l2, "evaluate_solution: RHS L2 norm overflow");
+        const auto product = A * x;
+        auto vec_res = b - product;
         metrics.absolute_residual = checked_result(
             norm2(vec_res), "evaluate_solution: residual L2 norm overflow");
         metrics.relative_residual = metric_ratio(
@@ -58,15 +68,15 @@ namespace minicae {
 
         const double inf_res = norm_inf(vec_res);
         const double inf_A = checked_result(
-            norm_inf(A), "evaluate_solution: matrix infinity norm row-sum overflow");
+            norms.A_inf, "evaluate_solution: matrix infinity norm row-sum overflow");
         const double inf_x = norm_inf(x);
-        const double inf_b = norm_inf(b);
-        const double denominator_product = checked_result(
-            inf_A * inf_x, "evaluate_solution: backward error denominator multiplication overflow");
         const double inf_denom = checked_result(
-            denominator_product + inf_b, "evaluate_solution: backward error denominator addition overflow");
+            inf_A * inf_x + norms.b_inf, "evaluate_solution: backward error denominator overflow");
         metrics.backward_error = metric_ratio(
             inf_res, inf_denom, "evaluate_solution: backward error division overflow");
+        if (residual) {
+            *residual = std::move(vec_res);
+        }
         return metrics;
     }
 

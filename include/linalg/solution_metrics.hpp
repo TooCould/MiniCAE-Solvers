@@ -19,12 +19,49 @@ namespace minicae {
         std::optional<SolutionError> solution_error; // 未提供已知解时为 nullopt。
     };
 
-    // 独立评估候选解，不求解方程，不设置收敛状态，不修改任何输入。
-    // 尺寸不匹配或原始输入含 NaN/Inf：std::invalid_argument。
-    // 残差 r=b-A*x 必须重新计算，不能使用求解器内部报告的残差。
-    // 三个比值共用零分母规则：0/0 返回 0；正数/0 返回正无穷。
-    // 除上述有意返回的正无穷外，计算中间值或最终结果非有限：std::overflow_error，信息指出出错阶段。
+    // 重新计算残差 b - A*x，评估候选解的精度。
+    // 输入：
+    //   A       - m×n 系数矩阵
+    //   b       - 长度为 m 的右端向量
+    //   x       - 长度为 n 的候选解
+    //   x_exact - 可选的已知解，长度为 n
+    // 输出：
+    //   SolutionMetrics - 绝对残差、相对残差和后向误差，提供已知解时另含绝对与相对解误差
+    //                     比值按 0/0 = 0、正数/0 = +∞ 处理
+    // 异常：
+    //   invalid_argument - 尺寸不匹配或输入含 NaN 或 Inf
+    //   overflow_error   - 范数、分母或非零分母的除法结果非有限
     SolutionMetrics evaluate_solution(const CompressedSparseRow &A, const Vector &b,
                                       const Vector &x, const Vector *x_exact = nullptr);
+
+    namespace detail {
+        // 仅在同一次求解中复用，A 和 b 在此期间保持不变。
+        struct FixedNorms {
+            double b_l2;
+            double b_inf;
+            double A_inf;
+        };
+
+        // 计算一次求解中保持不变的范数。
+        // 输入：
+        //   A, b - 已校验的系数矩阵与右端向量
+        // 输出：
+        //   FixedNorms - b 的二范数、无穷范数及 A 的无穷范数
+        FixedNorms fixed_norms(const CompressedSparseRow &A, const Vector &b);
+
+        // 复用固定范数评估候选解，调用者已校验输入尺寸和有限性。
+        // 输入：
+        //   A, b    - 求解期间保持不变的系数矩阵与右端向量
+        //   x       - 当前候选解
+        //   norms   - 由同一组 A、b 计算的固定范数
+        //   x_exact - 可选的已知解
+        // 输出：
+        //   SolutionMetrics - 与 evaluate_solution 相同的评估指标
+        //   residual        - 可选的独立输出，评估成功后接收真实残差 b - A*x
+        SolutionMetrics evaluate_solution_validated(const CompressedSparseRow &A, const Vector &b,
+                                                    const Vector &x, const FixedNorms &norms,
+                                                    const Vector *x_exact = nullptr,
+                                                    Vector *residual = nullptr);
+    }
 
 } // namespace minicae

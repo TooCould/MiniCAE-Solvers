@@ -75,7 +75,7 @@ MiniCAE Framework
 │
 ├── Layer 2: Numerical Algorithms
 │   ├── Iterative Solvers: Jacobi / GS / CG / GMRES(m)
-│   ├── Krylov Building Blocks: Arnoldi
+│   ├── Krylov Building Blocks: Arnoldi / Givens / Back Substitution
 │   ├── Preconditioners: Jacobi / ILU(0) / ICC(0)
 │   └── Direct Solvers: LU / Cholesky / Sparse Elimination
 │
@@ -204,7 +204,7 @@ Python 读取 C++ 输出后，使用 SciPy / NumPy
 
 ## 4. 开发推进总览
 
-**清单与进度说明（更新于 2026-11-22）：** `- [x]` 表示已有实现或验收证据，`- [ ]` 表示未完成或尚未验证。父项全部完成后勾选；Windows 与 macOS 分别记录。
+**清单与进度说明（更新于 2026-12-19）：** `- [x]` 表示已有实现或验收证据，`- [ ]` 表示未完成或尚未验证。父项全部完成后勾选；Windows 与 macOS 分别记录。
 
 V1.0 按以下顺序推进，不并行铺开多个未完成模块。Phase 0 建立横向设施，
 Phase 1 对应基础层，Phase 2 准备应用层测试问题，Phase 3–5 对应算法层，
@@ -215,8 +215,8 @@ Phase 6 完成横向 PETSc 集成并扩展应用层对照实验。CTest 与 Pyth
 | Phase 0 | 项目基础设施 | 可编译、可测试的工程骨架 | C++ / CMake | Windows 与 macOS 基础环境均已验收 |
 | Phase 1 | 矩阵与向量 | Dense、COO、CSR、SpMV | 1.1–1.3 | 已验收；Windows / macOS Debug / Release 验证通过 |
 | Phase 2 | 标准测试系统与 Poisson 装配 | 标准矩阵、Poisson、边界处理、数值验证 | 1.4–1.7、6.4 | macOS 已验收；Windows 本轮验证暂缓 |
-| Phase 3 | 迭代求解器 | Jacobi、GS、CG、GMRES(m) | 2.1–2.5 | 未开始 |
-| Phase 4 | 预条件器 | Jacobi、ILU(0)、ICC(0) | 3.1–3.6 | 未开始 |
+| Phase 3 | 迭代求解器 | Jacobi、GS、CG、GMRES(m) | 2.1–2.5 | Jacobi / GS / CG / GMRES(m) macOS 已验收；Windows 暂缓 |
+| Phase 4 | 预条件器 | Jacobi、ILU(0)、ICC(0) | 3.1–3.6 | Jacobi 接口和 setup 已准备 |
 | Phase 5 | 直接法 | LU、Cholesky、稀疏消元基础 | 4.1–4.5 | 未开始 |
 | Phase 6 | PETSc 集成 | KSP、PC、MUMPS 和算法对照 | 7.1–7.8 | 未开始，后续在固定环境验证 |
 
@@ -254,24 +254,28 @@ Phase 6 完成横向 PETSc 集成并扩展应用层对照实验。CTest 与 Pyth
 - [x] macOS 本机配置、构建、CTest 和 Python 环境实机验证通过。
 - [x] macOS 断点调试通过。
 
-### 5.3 建议目录结构
+### 5.3 目录结构
 
 ```text
 MiniCAE/
 ├── CMakeLists.txt
 ├── README.md
 ├── include/
+│   ├── common/                 # 共用校验与数值工具
 │   ├── linalg/                 # Layer 1：向量、矩阵、稀疏存储和基础运算
-│   └── algorithms/             # Layer 2：数值算法公共接口
-│       ├── solvers/
-│       ├── preconditioners/
-│       └── direct/
+│   └── solvers/                # Layer 2：线性系统求解
+│       ├── solver_types.hpp
+│       ├── detail/             # 共用校验、迭代驱动
+│       └── iterative/
+│           ├── stationary.hpp  # Jacobi / Gauss-Seidel
+│           └── krylov/
+│               ├── cg.hpp
+│               ├── gmres.hpp
+│               └── detail/
+│                   └── arnoldi.hpp
 ├── src/
 │   ├── linalg/
-│   └── algorithms/
-│       ├── solvers/
-│       ├── preconditioners/
-│       └── direct/
+│   └── solvers/                # 源文件与对应头文件保持相同层级
 ├── applications/               # Layer 3：算例与基准问题公共代码
 │   ├── matrices/
 │   └── poisson/                # Grid / DOF / Stencil / Assembly / BC
@@ -279,7 +283,7 @@ MiniCAE/
 ├── benchmarks/                 # Layer 3：求解器组合与对比实验入口
 ├── tests/                      # 横向验证，按被测模块组织
 │   ├── linalg/
-│   ├── algorithms/
+│   ├── solvers/
 │   ├── applications/
 │   └── integrations/
 ├── integrations/                # 横向设施：可选后端适配与参考运行
@@ -520,7 +524,7 @@ $$
   - [x] 后向误差；
   - [ ] 求解器返回的收敛状态（Phase 3 接入后验证）。
   
-线性与二次解析解的离散系统已通过 C++ 残差检查及 SciPy 参考求解；自主求解器尚未实现。
+线性与二次解析解的离散系统已通过 C++ 残差检查及 SciPy 参考求解；本组算例的自主求解器收敛状态对照仍待补充。
 
 这组测试用于隔离验证线性求解器，不涉及连续 PDE 的离散误差。
 
@@ -593,7 +597,7 @@ $$
 
 ## 8. Phase 3：迭代求解器
 
-**进度：未开始。**
+**进度：Jacobi / Gauss-Seidel / CG / GMRES(m) 已在 macOS 验收。Debug / Release 全工程各 82 项 CTest 通过。独立数值对照覆盖 Jacobi 和 GS 各 21 组、CG 26 组、Arnoldi 13 组、GMRES 18 组。Windows 验证暂缓。**
 
 **课程对应：2.1–2.5。**
 
@@ -603,42 +607,69 @@ $$
 
 ### 8.2 Stationary Iteration
 
-- [ ] 实现：
-  - [ ] Jacobi；
-  - [ ] Gauss-Seidel。
+接口位于 `include/solvers/iterative/stationary.hpp`，实现位于
+`src/solvers/iterative/stationary.cpp`。复用现有 Vector / CSR，不增加基础运算。
+公共迭代驱动 `detail::iterative_solve` 位于 `detail/iterative_solver.hpp`，
+负责已有的评估、历史、停止判断和计数。`stationary_solve` 保留入口校验及对角准备，
+`jacobi_step` / `gauss_seidel_step` 只负责单轮更新。
+
+- [x] 准备统一选项、状态与两个求解入口；共用校验、历史与停止驱动。
+- [x] 手算一轮区分 Jacobi 与前向 GS，检查不同初值、输入保持及拒绝 RHS 与解为同一对象。
+- [x] 验证初值收敛、零轮预算、空系统、零 RHS、容差等号与末轮收敛优先。
+- [x] 验证非方阵、尺寸不符、非法容差、NaN/Inf、零/缺失对角及运算溢出。
+- [x] 验证指标历史长度及首尾评估结果，有限发散算例返回迭代上限。
+- [x] 用 NumPy 独立对照固定轮数的迭代结果，用 SciPy 参考解及独立真实残差验证收敛系统和 Poisson 算例。
+
+- [x] 实现：
+  - [x] Jacobi；
+  - [x] Gauss-Seidel。
   
-- [ ] 测试不同初值、对角占优程度和迭代停止条件，观察收敛与发散。
+- [x] 测试不同初值、对角占优程度和迭代停止条件，观察收敛与发散。
 
 ### 8.3 Conjugate Gradient
 
 适用条件：实对称正定矩阵。
 
-- [ ] 实现：
-  - [ ] 初始解和初始残差；
-  - [ ] 初始搜索方向；
-  - [ ] SpMV：(Ap_k)；
-  - [ ] $\alpha_k$ 计算；
-  - [ ] 解和残差更新；
-  - [ ] $\beta_k$ 计算；
-  - [ ] 搜索方向更新；
-  - [ ] 收敛判断。
+入口为 `cg(A, b, x, options)`，声明与实现位于 `include/solvers/iterative/krylov/cg.hpp`
+和 `src/solvers/iterative/krylov/cg.cpp`。复用统一选项、结果、指标历史及公共入口校验，
+现有 Vector / CSR 运算足够；CG 单独管理残差和搜索方向，通过回调接入公共迭代驱动。
+方向更新在公共驱动确认仍需迭代后进行，中断保留最后完整更新的解与历史。
+入口检查精确对称性，正定性由调用者保证，不做完整正定性预检。
+内部残差可以递推，停止和历史使用每轮重新计算的真实指标。
+有限的非正曲率或递推内积退化返回未收敛原因，非有限运算抛 `overflow_error`。
+
+- [x] 完成 CG 接口、入口校验、完整迭代及中断返回。
+- [x] 检查空系统、零 RHS、初值收敛、零轮预算、容差等号及末轮收敛优先。
+- [x] 检查非对称输入、非法参数、非正曲率、内积退化与运算溢出。
+
+
+- [x] 实现：
+  - [x] 初始解和初始残差；
+  - [x] 初始搜索方向；
+  - [x] SpMV：(Ap_k)；
+  - [x] $\alpha_k$ 计算；
+  - [x] 解和残差更新；
+  - [x] $\beta_k$ 计算；
+  - [x] 搜索方向更新；
+  - [x] 收敛判断。
   
-- [ ] 验证：
-  - [ ] SPD 系统；
-  - [ ] 不同条件数；
-  - [ ] 不同初始解；
-  - [ ] 与 SciPy CG 对照；
-  - [ ] 独立真实残差。
+- [x] 验证：
+  - [x] SPD 系统；
+  - [x] 不同条件数；
+  - [x] 不同初始解；
+  - [x] 与 SciPy CG 对照；
+  - [x] 独立真实残差。
   
 ### 8.4 Arnoldi
 
-- [ ] 实现：
-  - [ ] 初始 Krylov 基；
-  - [ ] Modified Gram-Schmidt；
-  - [ ] 正交投影系数；
-  - [ ] Hessenberg 矩阵；
-  - [ ] 新基向量归一化；
-  - [ ] 正交性检查。
+`arnoldi_step` 已完成 macOS Debug / Release 验证：Arnoldi 各 13 组 NumPy 对照通过；Windows 暂缓。单步输入已有正交归一基，返回 Hessenberg 一列及可选的新基向量；使用单遍 Modified Gram-Schmidt，有限零余量表示无新方向。初始基由调用者建立，GMRES 在每个周期开始时构造初始基。
+
+- [x] 初始残差归一化及完整 Krylov 周期。
+- [x] Modified Gram-Schmidt。
+- [x] 正交投影系数及 Hessenberg 列。
+- [x] 新基向量归一化。
+- [x] 输入异常、数值溢出及零余量提前终止。
+- [x] 正交性检查。
   
 验证：
 
@@ -646,45 +677,60 @@ $$
 AV_k=V_{k+1}\bar H_k
 $$
 
-- [ ] 检查 Arnoldi 关系误差和基向量正交误差。
+- [x] 检查 Arnoldi 关系误差和基向量正交误差（macOS）。
 
 ### 8.5 GMRES
 
-- [ ] 实现：
-  - [ ] 初始残差；
-  - [ ] Arnoldi 基构造；
-  - [ ] Hessenberg 矩阵更新；
-  - [ ] Givens Rotation；
-  - [ ] 小型最小二乘问题；
-  - [ ] 解向量恢复；
-  - [ ] 收敛判断。
+入口为 `gmres(A, b, x, options)`。`GMRESOptions` 包含 `SolverOptions solver` 和默认值为 30 的 `restart`。
+每个周期保存基准解和正交基。H 按列存储，先将历史旋转作用于新列，再构造一次新旋转，同步更新新列和右端项。
+回代只使用前 k 项，每步从周期基准解恢复候选解，由公共驱动检查真实残差。无新方向时先检查可用候选解，回代遇到零主元时保留上次完整解。
+重启沿用累计迭代数。复现命令见 README 的 GMRES(m) 独立对照章节。
+
+- [x] 实现：
+  - [x] 初始残差；
+  - [x] Arnoldi 基构造；
+  - [x] Hessenberg 矩阵更新；
+  - [x] Givens Rotation；
+  - [x] 小型最小二乘问题；
+  - [x] 解向量恢复；
+  - [x] 收敛判断。
   
 ### 8.6 Restarted GMRES
 
-- [ ] 实现 GMRES(m)：
-  - [ ] restart 长度；
-  - [ ] 当前近似解保留；
-  - [ ] 重新计算残差；
-  - [ ] 重新构造 Krylov 子空间；
-  - [ ] 最大迭代次数管理。
+- [x] 实现 GMRES(m)：
+  - [x] restart 长度；
+  - [x] 当前近似解保留；
+  - [x] 重新计算残差；
+  - [x] 重新构造 Krylov 子空间；
+  - [x] 最大迭代次数管理。
   
-- [ ] 测试不同 restart 长度，观察内存、正交化成本和收敛速度。
+- [x] 比较 restart 为 1、2、8 时的收敛步数。固定三阶非对称算例在相对容差 1e-11、预算 100 步下分别用 18、19、3 步收敛。该结果仅适用于此算例。
+- [ ] 单独测量不同 restart 长度的内存占用和正交化耗时。
 
 ### 8.7 统一接口
 
-建议接口：
+当前入口（namespace `minicae`）：
 
 ```cpp
-solve(A, b, x, options);
+SolverResult jacobi(A, b, x, options);
+SolverResult gauss_seidel(A, b, x, options);
+SolverResult cg(A, b, x, options);
+SolverResult gmres(A, b, x, gmres_options);
 ```
 
-- [ ] 返回结构至少包含：
-  - [ ] converged；
-  - [ ] convergence_reason；
-  - [ ] iterations；
-  - [ ] initial_residual；
-  - [ ] final_reported_residual；
-  - [ ] residual_history（按需记录）。
+`SolverOptions` / `SolverResult` / `ConvergenceReason` 位于
+`include/solvers/solver_types.hpp`。默认 `atol=0`、`rtol=1e-8`、
+最多 1000 轮，始终记录初始及每轮结束后的 `SolutionMetrics`（绝对/相对残差及后向误差，不提供已知解）。`x` 为输入初值和输出近似解。
+初值及每轮完整扫描后计算真实残差；零轮预算合法。原因区分初值收敛、
+绝对容差、相对容差和迭代上限，同时满足两种容差时优先绝对容差。
+非法输入抛 `invalid_argument`，计算非有限抛 `overflow_error`，尺寸溢出抛
+`length_error`；具体边界及历史约定见接口注释。
+
+- [x] 返回结构至少包含：
+  - [x] converged；
+  - [x] convergence_reason；
+  - [x] iter_nums；
+  - [x] residual_history（SolutionMetrics 历史，包含初始评估，长度为 iter_nums + 1，首尾为初始与最终评估指标）。
   
 容差定义：
 
@@ -696,13 +742,14 @@ $$
 
 ### 8.8 阶段验收
 
-- [ ] Jacobi、Gauss-Seidel 能正确执行。
-- [ ] CG 在 SPD 系统上通过验证。
-- [ ] GMRES 在一般非对称系统上通过验证。
-- [ ] Arnoldi 关系和正交性满足预定数值容差。
-- [ ] GMRES(m) 能正确 restart。
-- [ ] 不适用矩阵类型能够给出明确诊断。
-- [ ] 所有算法统一返回迭代状态和残差信息。
+- [x] Jacobi 在 macOS Debug / Release 通过 C++ 测试及各 21 组独立对照。
+- [x] Gauss-Seidel 在 macOS Debug / Release 通过 C++ 测试及各 21 组独立对照。
+- [x] CG 在 SPD 系统上通过 macOS 验证（Windows 暂缓）。
+- [x] GMRES 在一般非对称系统上通过验证。
+- [x] Arnoldi 关系和正交性满足预定数值容差。
+- [x] GMRES(m) 能正确 restart。
+- [x] Jacobi / GS 拒绝零对角，CG 拒绝非对称输入并报告非正曲率，GMRES 报告数值退化。
+- [x] 所有算法统一返回迭代状态和残差信息。
 
 **完成标志：**
 能够根据矩阵性质选择合适的迭代方法，并解释其算法机制和适用条件。
@@ -711,7 +758,7 @@ $$
 
 ## 9. Phase 4：预条件方法
 
-**进度：未开始。**
+**进度：已搭建 Jacobi 预条件器接口并实现 setup，下一步完成 apply。**
 
 **课程对应：3.1–3.6。**
 
@@ -721,8 +768,10 @@ $$
 
 ### 9.2 统一预条件接口
 
+采用一致的成员函数签名，暂不引入虚基类。
+
 - [ ] 预条件器提供：
-  - [ ] setup(A)；
+  - [x] setup(A) 提取并保存 Jacobi 对角元；
   - [ ] apply(v, z)。
   
 其中 apply 表示求解：
@@ -747,7 +796,11 @@ $$
 M=\operatorname{diag}(A)
 $$
 
-- [ ] 实现对角提取、零对角检查和逐元素缩放。
+接口位于 `include/preconditioners/jacobi.hpp`，实现位于 `src/preconditioners/jacobi.cpp`。
+
+- [x] setup 复用 diagonal(A)，检查方阵、缺失、零及非有限对角元。
+- [ ] apply 逐元素求解 $d_i z_i = v_i$，允许输入输出为同一对象。
+- [ ] 验证重复应用、重新设置、原地计算和异常路径。
 
 ### 9.4 ILU(0)
 
@@ -1012,7 +1065,7 @@ $$
   - [ ] nnz；
   - [ ] solver；
   - [ ] preconditioner；
-  - [ ] iterations；
+  - [ ] iter_nums；
   - [ ] setup time；
   - [ ] solve time；
   - [ ] total time；
@@ -1273,7 +1326,7 @@ Phase 11 Interview / Project Integration
 - [x] Windows Debug / Release 各 67 项 CTest 及 CSR 各 26 组 SciPy 对照。
 - [x] macOS 断点调试验证。
 
-下一步进入 Phase 3，先准备统一求解器状态与 Jacobi / Gauss-Seidel 接口。Windows 本轮验证待补；PETSc / MUMPS 留到 Phase 6。
+Phase 3 的四种迭代求解器已完成 macOS 功能验收。下一步实现 Jacobi 预条件器的 apply 并验证。Windows 本轮验证待补；PETSc / MUMPS 留到 Phase 6。
 
 ------------------------------------------------------------------------
 

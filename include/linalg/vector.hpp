@@ -26,6 +26,14 @@ namespace minicae {
         // 6. 元素访问：只读
         const double &operator[](std::size_t i) const;
 
+        // 原地逐元素加减，返回自身以支持链式操作；允许 x += x / x -= x。
+        // 尺寸不匹配抛 invalid_argument，且不修改自身；不分配新存储。
+        // 与已有基础运算一致，NaN/Inf 按浮点规则传播，有限性由算法层检查。
+        Vector &operator+=(const Vector &other);
+        Vector &operator-=(const Vector &other);
+        // 原地除法沿用 operator/ 的校验。非法输入不修改向量，溢出时前缀可能已更新。
+        Vector &operator/=(double scalar);
+
     private:
         std::vector<double> data_;
     };
@@ -38,6 +46,13 @@ namespace minicae {
     // 标量乘法
     Vector operator*(double alpha, const Vector &x);
     Vector operator*(const Vector &x, double alpha);
+
+    // 向量除以标量：逐元素直接相除，返回新向量，不修改 x。
+    // x 的元素及 scalar 必须有限，scalar != 0（含拒绝 -0.0）；否则 invalid_argument。
+    // 除法产生非有限结果抛 overflow_error；信息说明原因。
+    // 空向量在标量合法时返回空向量；即使 x 为空也检查标量。
+    // 不先计算倒数，避免微小 scalar 的倒数溢出；允许正常浮点下溢。
+    Vector operator/(const Vector &x, double scalar);
 
     // 向量内积
     double dot(const Vector &x, const Vector &y);

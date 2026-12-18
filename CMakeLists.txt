@@ -4,6 +4,23 @@ project(MiniCAE_Solvers VERSION 0.1.0 LANGUAGES CXX)
 
 add_executable(minicae_demo
     src/main.cpp
+    include/preconditioners/jacobi.hpp
+    src/preconditioners/jacobi.cpp
+    src/solvers/iterative/stationary.cpp
+    src/solvers/iterative/krylov/cg.cpp
+    src/solvers/iterative/krylov/detail/arnoldi.cpp
+    include/solvers/iterative/krylov/detail/arnoldi.hpp
+    src/solvers/iterative/krylov/detail/givens.cpp
+    include/solvers/iterative/krylov/detail/givens.hpp
+    src/solvers/iterative/krylov/detail/back_substitution.cpp
+    include/solvers/iterative/krylov/detail/back_substitution.hpp
+    src/solvers/iterative/krylov/gmres.cpp
+    include/solvers/iterative/krylov/gmres.hpp
+    include/solvers/iterative/krylov/cg.hpp
+    include/solvers/detail/solver_validation.hpp
+    include/solvers/detail/iterative_solver.hpp
+    include/solvers/iterative/stationary.hpp
+    include/solvers/solver_types.hpp
     src/linalg/solution_metrics.cpp
     include/linalg/solution_metrics.hpp
     applications/matrices/standard_matrices.cpp
@@ -49,6 +66,77 @@ endif()
 
 include(CTest)
 if(BUILD_TESTING)
+    add_executable(test_gmres_validation tests/solvers/test_gmres_validation.cpp
+        src/solvers/iterative/krylov/gmres.cpp
+        src/solvers/iterative/krylov/detail/arnoldi.cpp
+        src/solvers/iterative/krylov/detail/givens.cpp
+        src/solvers/iterative/krylov/detail/back_substitution.cpp src/linalg/solution_metrics.cpp
+        src/linalg/compressed_sparse_row.cpp src/linalg/coordinate_matrix.cpp src/linalg/vector.cpp)
+    target_include_directories(test_gmres_validation PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    set_target_properties(test_gmres_validation PROPERTIES
+        CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES CXX_EXTENSIONS NO)
+    if(MSVC)
+        target_compile_options(test_gmres_validation PRIVATE /W4 /utf-8 /EHsc)
+    else()
+        target_compile_options(test_gmres_validation PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME gmres_validation COMMAND test_gmres_validation)
+    set_tests_properties(gmres_validation PROPERTIES LABELS "solvers;gmres" TIMEOUT 10)
+
+    foreach(arnoldi_target IN ITEMS test_arnoldi_validation export_arnoldi)
+        add_executable(${arnoldi_target} tests/solvers/${arnoldi_target}.cpp
+            src/solvers/iterative/krylov/detail/arnoldi.cpp src/linalg/vector.cpp
+            src/linalg/compressed_sparse_row.cpp src/linalg/coordinate_matrix.cpp)
+        target_include_directories(${arnoldi_target} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+        set_target_properties(${arnoldi_target} PROPERTIES
+            CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES CXX_EXTENSIONS NO)
+        if(MSVC)
+            target_compile_options(${arnoldi_target} PRIVATE /W4 /utf-8 /EHsc)
+        else()
+            target_compile_options(${arnoldi_target} PRIVATE -Wall -Wextra -Wpedantic)
+        endif()
+    endforeach()
+    add_test(NAME arnoldi_validation COMMAND test_arnoldi_validation)
+    set_tests_properties(arnoldi_validation PROPERTIES LABELS "solvers;arnoldi" TIMEOUT 10)
+    add_executable(export_jacobi tests/solvers/export_jacobi.cpp src/solvers/iterative/krylov/cg.cpp
+        src/solvers/iterative/stationary.cpp src/linalg/solution_metrics.cpp
+        src/linalg/compressed_sparse_row.cpp src/linalg/coordinate_matrix.cpp src/linalg/vector.cpp)
+    target_include_directories(export_jacobi PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    set_target_properties(export_jacobi PROPERTIES
+        CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES CXX_EXTENSIONS NO)
+    if(MSVC)
+        target_compile_options(export_jacobi PRIVATE /W4 /utf-8 /EHsc)
+    else()
+        target_compile_options(export_jacobi PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_executable(test_cg_validation tests/solvers/test_cg_validation.cpp
+        src/solvers/iterative/krylov/cg.cpp src/linalg/solution_metrics.cpp
+        src/linalg/compressed_sparse_row.cpp src/linalg/coordinate_matrix.cpp src/linalg/vector.cpp)
+    target_include_directories(test_cg_validation PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    set_target_properties(test_cg_validation PROPERTIES
+        CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES CXX_EXTENSIONS NO)
+    if(MSVC)
+        target_compile_options(test_cg_validation PRIVATE /W4 /utf-8 /EHsc)
+    else()
+        target_compile_options(test_cg_validation PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME cg_validation COMMAND test_cg_validation)
+    set_tests_properties(cg_validation PROPERTIES LABELS "algorithms;cg" TIMEOUT 10)
+    add_executable(test_jacobi_validation tests/solvers/test_jacobi_validation.cpp
+        src/solvers/iterative/stationary.cpp src/linalg/solution_metrics.cpp
+        src/linalg/compressed_sparse_row.cpp src/linalg/coordinate_matrix.cpp src/linalg/vector.cpp)
+    target_include_directories(test_jacobi_validation PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    set_target_properties(test_jacobi_validation PROPERTIES
+        CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES CXX_EXTENSIONS NO)
+    if(MSVC)
+        target_compile_options(test_jacobi_validation PRIVATE /W4 /utf-8 /EHsc)
+    else()
+        target_compile_options(test_jacobi_validation PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME jacobi_validation COMMAND test_jacobi_validation)
+    set_tests_properties(jacobi_validation PROPERTIES LABELS "algorithms;jacobi" TIMEOUT 10)
+    add_test(NAME gauss_seidel_validation COMMAND test_jacobi_validation gauss_seidel)
+    set_tests_properties(gauss_seidel_validation PROPERTIES LABELS "algorithms;gauss_seidel" TIMEOUT 10)
     add_executable(test_block_diagonal_matrix tests/applications/test_block_diagonal_matrix.cpp
         applications/matrices/standard_matrices.cpp src/linalg/compressed_sparse_row.cpp
         src/linalg/coordinate_matrix.cpp src/linalg/vector.cpp)
@@ -252,7 +340,7 @@ if(BUILD_TESTING)
     else()
         target_compile_options(test_vector PRIVATE -Wall -Wextra -Wpedantic)
     endif()
-    foreach(vector_case IN ITEMS construction access copy assignment arithmetic scaling
+    foreach(vector_case IN ITEMS construction access copy assignment arithmetic scaling division
             dot norm2 norm_large norm_small norm_mixed_scales norm_nan norm_infinity
             negation axpy empty_operations mismatched_sizes bounds_mutable bounds_const)
         add_test(NAME vector_${vector_case} COMMAND test_vector ${vector_case})

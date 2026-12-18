@@ -96,6 +96,19 @@ namespace {
     void arithmetic() {
         const Vector x{1.0, -2.0, 3.5};
         const Vector y{4.0, 2.0, -0.5};
+        Vector in_place = x;
+        double *storage = &in_place[0];
+        require(&(in_place += y) == &in_place, "+= must return self");
+        equal(in_place, {5.0, 0.0, 3.0});
+        require(&(in_place -= y) == &in_place, "-= must return self");
+        equal(in_place, {1.0, -2.0, 3.5});
+        require(&in_place[0] == storage, "Compound arithmetic must preserve storage");
+        in_place += in_place;
+        equal(in_place, {2.0, -4.0, 7.0});
+        in_place -= in_place;
+        equal(in_place, {0.0, 0.0, 0.0});
+        (in_place += x) -= y;
+        equal(in_place, {-3.0, -4.0, 4.0});
         equal(x + y, {5.0, 0.0, 3.0});
         equal(x - y, {-3.0, -4.0, 4.0});
         equal(x - x, {0.0, 0.0, 0.0});
@@ -110,6 +123,43 @@ namespace {
         equal(0.0 * x, {0.0, 0.0, 0.0});
         equal(x * 1.0, {1.5, -2.0, 0.0});
         equal(x, {1.5, -2.0, 0.0});
+    }
+
+    void division() {
+        const Vector x{6.0, -4.0, 0.0};
+        Vector work = x;
+        const auto *storage = &work[0];
+        require(&(work /= -2.0) == &work && &work[0] == storage, "Expected in-place division");
+        equal(work, {-3.0, 2.0, 0.0});
+        throws<std::invalid_argument>([&] { work /= 0.0; });
+        equal(work, {-3.0, 2.0, 0.0});
+        Vector overflow{1.0, std::numeric_limits<double>::max()};
+        throws<std::overflow_error>([&] { overflow /= 0.5; });
+        equal(x / 2.0, {3.0, -2.0, 0.0});
+        equal(x / -2.0, {-3.0, 2.0, 0.0});
+        equal(x, {6.0, -4.0, 0.0});
+        require((Vector{} / 2.0).size() == 0, "Empty division must remain empty");
+        for (double zero : {0.0, -0.0}) {
+            throws<std::invalid_argument>([&] { (void)(x / zero); });
+            throws<std::invalid_argument>([&] { (void)(Vector{} / zero); });
+        }
+        for (double bad : {std::numeric_limits<double>::quiet_NaN(),
+                           std::numeric_limits<double>::infinity(),
+                           -std::numeric_limits<double>::infinity()}) {
+            throws<std::invalid_argument>([&] { (void)(x / bad); });
+            throws<std::invalid_argument>([&] { (void)(Vector{} / bad); });
+            throws<std::invalid_argument>([&] { (void)(Vector{bad} / 2.0); });
+            // Input validation takes priority over arithmetic overflow in earlier entries.
+            throws<std::invalid_argument>([&] {
+                (void)(Vector{std::numeric_limits<double>::max(), bad} / 0.5);
+            });
+        }
+        const Vector large{std::numeric_limits<double>::max()};
+        throws<std::overflow_error>([&] { (void)(large / 0.5); });
+        require(large[0] == std::numeric_limits<double>::max(), "Division must preserve input");
+        const double tiny = std::numeric_limits<double>::denorm_min();
+        equal(Vector{tiny, -tiny} / tiny, {1.0, -1.0});
+        equal(Vector{tiny} / 2.0, {0.0}); // Floating-point underflow is permitted.
     }
 
     void inner_product() {
@@ -219,6 +269,10 @@ namespace {
         near(minicae::norm2(x), 0.0);
         minicae::negate(y);
         minicae::axpy(2.0, x, y);
+        y += x;
+        y -= x;
+        y += y;
+        y -= y;
         require(y.size() == 0, "Empty operations must preserve size");
     }
 
@@ -231,6 +285,8 @@ namespace {
                 }
                 const Vector x(nx);
                 Vector y(ny);
+                throws<std::invalid_argument>([&] { y += x; });
+                throws<std::invalid_argument>([&] { y -= x; });
                 throws<std::invalid_argument>([&] { (void)(x + y); });
                 throws<std::invalid_argument>([&] { (void)(x - y); });
                 throws<std::invalid_argument>([&] { (void)minicae::dot(x, y); });
@@ -244,6 +300,9 @@ namespace {
         const Vector x{1.0, 2.0};
         Vector y{7.0};
         throws<std::invalid_argument>([&] { minicae::axpy(2.0, x, y); });
+        throws<std::invalid_argument>([&] { y += x; });
+        equal(y, {7.0});
+        throws<std::invalid_argument>([&] { y -= x; });
         equal(y, {7.0});
     }
 
@@ -273,6 +332,7 @@ namespace {
                               {"assignment", assignment},
                               {"arithmetic", arithmetic},
                               {"scaling", scaling},
+                              {"division", division},
                               {"dot", inner_product},
                               {"norm2", norm},
                               {"norm_large", norm_large},

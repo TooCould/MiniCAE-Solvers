@@ -96,9 +96,11 @@ namespace minicae {
         }
         Vector result(A.rows());
         for (std::size_t i = 0; i < A.rows(); ++i) {
+            double sum = 0.0;
             for (std::size_t j = A.row_ptr()[i]; j < A.row_ptr()[i + 1]; ++j) {
-                result[i] += A.values()[j] * x[A.col_indices()[j]];
+                sum += A.values()[j] * x[A.col_indices()[j]];
             }
+            result[i] = sum;
         }
         return result;
     }

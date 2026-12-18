@@ -1,4 +1,5 @@
 #include "linalg/vector.hpp"
+#include "common/validation.hpp"
 #include <cmath>
 #include <stdexcept>
 
@@ -12,6 +13,26 @@ std::size_t minicae::Vector::size() const noexcept { return this->data_.size(); 
 double &minicae::Vector::operator[](std::size_t i) { return this->data_.at(i); }
 
 const double &minicae::Vector::operator[](std::size_t i) const { return this->data_.at(i); }
+
+minicae::Vector &minicae::Vector::operator+=(const Vector &other) {
+    if (data_.size() != other.data_.size()) {
+        throw std::invalid_argument("Vector +=: vector sizes must match");
+    }
+    for (std::size_t i = 0; i < data_.size(); ++i) {
+        data_[i] += other.data_[i];
+    }
+    return *this;
+}
+
+minicae::Vector &minicae::Vector::operator-=(const Vector &other) {
+    if (data_.size() != other.data_.size()) {
+        throw std::invalid_argument("Vector -=: vector sizes must match");
+    }
+    for (std::size_t i = 0; i < data_.size(); ++i) {
+        data_[i] -= other.data_[i];
+    }
+    return *this;
+}
 
 minicae::Vector minicae::operator+(const Vector &x, const Vector &y) {
     Vector result(x);
@@ -34,6 +55,24 @@ minicae::Vector minicae::operator*(double alpha, const Vector &x) {
 }
 
 minicae::Vector minicae::operator*(const Vector &x, double alpha) { return alpha * x; }
+
+minicae::Vector minicae::operator/(const Vector &x, double scalar) {
+    Vector result(x);
+    result /= scalar;
+    return result;
+}
+
+minicae::Vector &minicae::Vector::operator/=(double scalar) {
+    detail::ensure_finite(scalar, "Vector / scalar: divisor must be finite");
+    if (scalar == 0.0) {
+        throw std::invalid_argument("Vector / scalar: divisor must be nonzero");
+    }
+    detail::ensure_finite(*this, "Vector / scalar: vector entries must be finite");
+    for (double &value : data_) {
+        value = detail::checked_result(value / scalar, "Vector / scalar: division produced NaN/Inf");
+    }
+    return *this;
+}
 
 double minicae::dot(const Vector &x, const Vector &y) {
     if (x.size() != y.size()) {
