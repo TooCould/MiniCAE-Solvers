@@ -5,16 +5,6 @@
 #include <utility>
 
 namespace minicae {
-    namespace {
-        double metric_ratio(double numerator, double denominator, const char *message) {
-            try {
-                return detail::nonnegative_ratio(numerator, denominator);
-            } catch (const std::overflow_error &) {
-                throw std::overflow_error(message);
-            }
-        }
-    } // namespace
-
     SolutionMetrics evaluate_solution(const CompressedSparseRow &A, const Vector &b,
                                       const Vector &x, const Vector *x_exact) {
         // 支持非方阵；b.size()==A.rows()，x.size()==A.cols()。
@@ -25,9 +15,7 @@ namespace minicae {
         if (x_exact && x_exact->size() != x.size()) {
             throw std::invalid_argument("evaluate_solution: exact solution length mismatch");
         }
-        for (double value : A.values()) {
-            detail::ensure_finite(value, "evaluate_solution: matrix entries must be finite");
-        }
+        detail::ensure_finite(A.values(), "evaluate_solution: matrix entries must be finite");
         detail::ensure_finite(b, "evaluate_solution: RHS entries must be finite");
         detail::ensure_finite(x, "evaluate_solution: candidate solution entries must be finite");
         if (x_exact) {
@@ -55,7 +43,7 @@ namespace minicae {
             const double l2_exact = checked_result(
                 norm2(*x_exact), "evaluate_solution: exact solution L2 norm overflow");
             metrics.solution_error->absolute_error = abs_err;
-            metrics.solution_error->relative_error = metric_ratio(
+            metrics.solution_error->relative_error = detail::nonnegative_ratio(
                 abs_err, l2_exact, "evaluate_solution: relative solution error division overflow");
         }
         const double norm2_b = checked_result(norms.b_l2, "evaluate_solution: RHS L2 norm overflow");
@@ -63,7 +51,7 @@ namespace minicae {
         auto vec_res = b - product;
         metrics.absolute_residual = checked_result(
             norm2(vec_res), "evaluate_solution: residual L2 norm overflow");
-        metrics.relative_residual = metric_ratio(
+        metrics.relative_residual = detail::nonnegative_ratio(
             metrics.absolute_residual, norm2_b, "evaluate_solution: relative residual division overflow");
 
         const double inf_res = norm_inf(vec_res);
@@ -72,7 +60,7 @@ namespace minicae {
         const double inf_x = norm_inf(x);
         const double inf_denom = checked_result(
             inf_A * inf_x + norms.b_inf, "evaluate_solution: backward error denominator overflow");
-        metrics.backward_error = metric_ratio(
+        metrics.backward_error = detail::nonnegative_ratio(
             inf_res, inf_denom, "evaluate_solution: backward error division overflow");
         if (residual) {
             *residual = std::move(vec_res);

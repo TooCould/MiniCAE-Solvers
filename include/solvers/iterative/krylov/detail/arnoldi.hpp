@@ -25,4 +25,11 @@ namespace minicae {
     //                若发生 breakdown，则不生成新基向量
     ArnoldiStepResult arnoldi_step(const CompressedSparseRow &A, const std::vector<Vector> &basis);
 
+    namespace detail {
+        // 前置条件：A 为元素有限的非空 n 阶方阵，basis 含 1 至 n 个有限的 n 维基向量。
+        // 跳过输入扫描，仍检查投影系数和余量范数的溢出。
+        ArnoldiStepResult arnoldi_step_validated(const CompressedSparseRow &A,
+                                                 const std::vector<Vector> &basis);
+    } // namespace detail
+
 } // namespace minicae

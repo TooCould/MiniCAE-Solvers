@@ -144,32 +144,19 @@ namespace minicae {
         if (A.rows() != A.cols()) {
             return false;
         }
-        // 逐项检查 |A(i,j) - A(j,i)| <= atol，缺失条目视为 0。
+        const auto &rows = A.row_ptr();
+        const auto &columns = A.col_indices();
+        const auto &values = A.values();
         for (std::size_t i = 0; i < A.rows(); ++i) {
-            for (std::size_t j = A.row_ptr()[i]; j < A.row_ptr()[i + 1]; ++j) {
-                // 矩阵包含 NaN 或无穷值时返回 false
-                const double value = A.values()[j];
-                if (!std::isfinite(value)) {
+            for (std::size_t j = rows[i]; j < rows[i + 1]; ++j) {
+                const auto col = columns[j];
+                const auto begin = columns.begin() + rows[col];
+                const auto end = columns.begin() + rows[col + 1];
+                const auto it = std::lower_bound(begin, end, i);
+                const double other = it != end && *it == i ? values[it - columns.begin()] : 0.0;
+                // 缺失项按零处理，差值为 NaN 或 Inf 时也判为不对称。
+                if (!(std::abs(values[j] - other) <= atol)) {
                     return false;
-                }
-                const std::size_t col = A.col_indices()[j];
-                bool found = false;
-                for (std::size_t k = A.row_ptr()[col]; k < A.row_ptr()[col + 1]; ++k) {
-                    if (!std::isfinite(A.values()[k])) {
-                        return false;
-                    }
-                    if (A.col_indices()[k] == i) {
-                        if (std::abs(value - A.values()[k]) > atol) {
-                            return false;
-                        }
-                        found = true;
-                        break;
-                    }
-                }
-                if (!found) {
-                    if (std::abs(value) > atol) {
-                        return false;
-                    }
                 }
             }
         }

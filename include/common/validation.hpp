@@ -6,7 +6,9 @@
 #include <cstddef>
 #include <limits>
 #include <stdexcept>
+#include <string>
 #include <type_traits>
+#include <vector>
 
 namespace minicae::detail {
 
@@ -27,6 +29,18 @@ namespace minicae::detail {
     }
 
     // 检查计算结果并返回；标量或 Vector 出现非有限值时抛 overflow_error。
+    template<class Exception = std::invalid_argument>
+    inline void ensure_finite(const std::vector<double> &values, const char *message) {
+        for (double value : values) {
+            ensure_finite<Exception>(value, message);
+        }
+    }
+
+    template<class Exception = std::invalid_argument, class T>
+    inline void ensure_finite(const T &value, const std::string &message) {
+        ensure_finite<Exception>(value, message.c_str());
+    }
+
     template<class T>
     inline T checked_result(T value, const char *message) {
         ensure_finite<std::overflow_error>(value, message);

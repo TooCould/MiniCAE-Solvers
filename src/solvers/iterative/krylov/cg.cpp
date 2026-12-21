@@ -17,13 +17,11 @@ namespace minicae {
         if (rr_n == 0.0) {
             return ConvergenceReason::numerical_breakdown;
         }
-        const double beta = checked_result(rr_n / rr, "cg: beta division produced NaN/Inf");
+        const double beta = rr_n / rr;
         for (std::size_t i = 0; i < p.size(); ++i) {
             p[i] = r[i] + beta * p[i];
         }
-        detail::ensure_finite<std::overflow_error>(p, "cg: direction update produced NaN/Inf");
-
-        const Vector q = checked_result(A * p, "cg: A * p produced NaN/Inf");
+        const Vector q = A * p;
         const double pAp = checked_result(dot(p, q), "cg: curvature inner product overflow");
         // pAp <= 0：返回 non_positive_curvature
         if (pAp <= 0.0) {

@@ -1,7 +1,6 @@
 #include "poisson_matrix.hpp"
 #include "../assembly/stencil_assembly.hpp"
 
-#include <stdexcept>
 
 namespace minicae::applications {
 

@@ -81,23 +81,13 @@ namespace minicae::applications {
 
         for (const CompressedSparseRow &csr : blocks) {
             csr.validate();
-            for (double value : csr.values()) {
-                minicae::detail::ensure_finite(
-                    value, "make_block_diagonal_matrix: block entries must be finite");
-            }
+            minicae::detail::ensure_finite(csr.values(), "make_block_diagonal_matrix: block entries must be finite");
             total_rows = minicae::detail::checked_sum(
                 total_rows, csr.rows(), "make_block_diagonal_matrix: total row count overflow");
             total_cols = minicae::detail::checked_sum(
                 total_cols, csr.cols(), "make_block_diagonal_matrix: total column count overflow");
             total_nnz = minicae::detail::checked_sum(
                 total_nnz, csr.nnz(), "make_block_diagonal_matrix: total nnz overflow");
-        }
-        const std::size_t pointer_count = minicae::detail::checked_sum(
-            total_rows, 1, "make_block_diagonal_matrix: row pointer size overflow");
-        if (pointer_count > std::vector<std::size_t>().max_size() ||
-            total_nnz > std::vector<std::size_t>().max_size() ||
-            total_nnz > std::vector<double>().max_size()) {
-            throw std::length_error("make_block_diagonal_matrix: container length limit exceeded");
         }
         detail::CsrAssembly assembly(total_rows, total_cols);
         assembly.col_indices.reserve(total_nnz);

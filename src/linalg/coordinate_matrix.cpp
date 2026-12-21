@@ -1,5 +1,6 @@
 #include "linalg/coordinate_matrix.hpp"
 
+#include <tuple>
 #include <algorithm> // std::sort
 #include <numeric>   // std::iota
 #include <stdexcept>
@@ -36,9 +37,6 @@ const std::vector<std::size_t> &minicae::CoordinateMatrix::col_indices() const n
 const std::vector<double> &minicae::CoordinateMatrix::values() const noexcept { return values_; }
 
 void minicae::CoordinateMatrix::canonicalize() {
-    // TODO: Sort entries by (row, col).
-    // TODO: Sum values with identical coordinates.
-    // TODO: Remove zero entries and update all three arrays together.
     const std::size_t length = nnz();
     if (length != row_indices_.size() || length != col_indices_.size()) {
         throw std::logic_error("CoordinateMatrix::canonicalize: inconsistent sizes of row_indices, "
@@ -63,13 +61,8 @@ void minicae::CoordinateMatrix::canonicalize() {
     std::iota(order.begin(), order.end(), std::size_t{0});
 
     std::sort(order.begin(), order.end(), [this](std::size_t a, std::size_t b) {
-        if (row_indices_[a] != row_indices_[b]) {
-            return row_indices_[a] < row_indices_[b];
-        }
-        if (col_indices_[a] != col_indices_[b]) {
-            return col_indices_[a] < col_indices_[b];
-        }
-        return a < b;
+        return std::tie(row_indices_[a], col_indices_[a], a)
+             < std::tie(row_indices_[b], col_indices_[b], b);
     });
 
     std::vector<std::size_t> sorted_rows;

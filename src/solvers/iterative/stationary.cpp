@@ -30,35 +30,12 @@ namespace minicae {
             return sum;
         }
 
-        // 本轮始终读取 x，全部行更新成功后交换两个缓冲区。
-        std::optional<ConvergenceReason> jacobi_step(const CompressedSparseRow &A, const Vector &b, Vector &x,
-                          const Vector &diag_A, Vector &x_n) {
-            for (std::size_t i = 0; i < A.rows(); ++i) {
-                double sum = off_diagonal_dot(A, i, x);
-                const double numerator = b[i] - sum;
-                x_n[i] = detail::checked_result(
-                    numerator / diag_A[i], "jacobi: row update produced NaN/Inf");
-            }
-            std::swap(x, x_n);
-            return std::nullopt;
-        }
+        enum class StationaryMethod { Jacobi, GaussSeidel };
 
-        // 前置条件由公共驱动保证；只负责一轮前向 GS，不能记录历史或增加计数。
-        std::optional<ConvergenceReason> gauss_seidel_step(const CompressedSparseRow &A, const Vector &b, Vector &x,
-                               const Vector &diag_A) {
-            for (std::size_t i = 0; i < A.rows(); ++i) {
-                double sum = off_diagonal_dot(A, i, x);
-                const double numerator = b[i] - sum;
-                x[i] = detail::checked_result(
-                    numerator / diag_A[i], "gauss_seidel: row update produced NaN/Inf");
-            }
-            return std::nullopt;
-        }
-
-        // 定常迭代专属准备：校验和提取非零对角线，再委托公共迭代驱动。
-        template<class Step>
         SolverResult stationary_solve(const CompressedSparseRow &A, const Vector &b, Vector &x,
-                                      const SolverOptions &options, Step step, const char *name) {
+                                      const SolverOptions &options, StationaryMethod method) {
+            const bool jacobi = method == StationaryMethod::Jacobi;
+            const char *name = jacobi ? "jacobi" : "gauss_seidel";
             detail::validate_solver_inputs(A, b, x, options, name);
             Vector diag_A = diagonal(A);
             for (std::size_t i = 0; i < diag_A.size(); ++i) {
@@ -67,28 +44,34 @@ namespace minicae {
                         std::string(name) + ": diagonal entry is missing or zero");
                 }
             }
-            return detail::iterative_solve(A, b, x, options, [&] {
-                return step(A, b, x, diag_A);
+            Vector next;
+            const char *message = jacobi ? "jacobi: row update produced NaN/Inf"
+                                         : "gauss_seidel: row update produced NaN/Inf";
+            return detail::iterative_solve(A, b, x, options, [&]() -> std::optional<ConvergenceReason> {
+                // Jacobi 首次迭代时分配缓冲区，GS 原地更新以读取本轮已更新的分量。
+                if (jacobi && next.size() == 0) {
+                    next = Vector(x.size());
+                }
+                Vector &target = jacobi ? next : x;
+                for (std::size_t i = 0; i < A.rows(); ++i) {
+                    const double sum = off_diagonal_dot(A, i, x);
+                    target[i] = detail::checked_result((b[i] - sum) / diag_A[i], message);
+                }
+                if (jacobi) {
+                    std::swap(x, next);
+                }
+                return std::nullopt;
             });
         }
-
     } // namespace
 
     SolverResult jacobi(const CompressedSparseRow &A, const Vector &b, Vector &x,
                         const SolverOptions &options) {
-        Vector next;
-        return stationary_solve(A, b, x, options, [&](const auto &matrix, const auto &rhs,
-                                                       Vector &current, const Vector &diag) {
-            if (next.size() == 0) {
-                next = Vector(current.size());
-            }
-            return jacobi_step(matrix, rhs, current, diag, next);
-        }, "jacobi");
+        return stationary_solve(A, b, x, options, StationaryMethod::Jacobi);
     }
 
     SolverResult gauss_seidel(const CompressedSparseRow &A, const Vector &b, Vector &x,
                               const SolverOptions &options) {
-        return stationary_solve(A, b, x, options, gauss_seidel_step, "gauss_seidel");
+        return stationary_solve(A, b, x, options, StationaryMethod::GaussSeidel);
     }
-
 } // namespace minicae

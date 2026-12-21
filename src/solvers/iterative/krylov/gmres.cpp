@@ -24,6 +24,7 @@ namespace minicae {
             bool no_next_basis = false;
         };
 
+        // 前置条件：r 是与 x 等长的有限残差，beta 是其有限正范数，limit > 0。
         // 每个周期固定基准解，右端项只初始化一次。
         void start_cycle(GMRESCycle &cycle, const Vector &x, const Vector &r,
                          double beta, std::size_t limit) {
@@ -37,10 +38,11 @@ namespace minicae {
             cycle.g[0] = beta;
         }
 
+        // 前置条件：A 已校验，当前周期有 k 个基向量、k-1 列 H 和 k-1 个旋转，g 至少有 k+1 项。
         std::optional<ConvergenceReason> gmres_step(const CompressedSparseRow &A, Vector &x,
                                                     GMRESCycle &cycle) {
             auto &[x0, basis, H, transforms, g, no_next_basis] = cycle;
-            auto arnoldi_step_result = arnoldi_step(A, basis);
+            auto arnoldi_step_result = detail::arnoldi_step_validated(A, basis);
             no_next_basis = !arnoldi_step_result.next_basis;
             if (!no_next_basis) {
                 basis.push_back(std::move(*arnoldi_step_result.next_basis));
@@ -55,8 +57,6 @@ namespace minicae {
             givens_rotation_step(transforms[k], H.back()[k], H.back()[k + 1]);
             givens_rotation_step(transforms[k], g[k], g[k + 1]);
 
-            // 回代只检查 g 的前 H.size() 项，第 H.size() + 1 项未参与回代，需要单独检查有限性。
-            detail::ensure_finite<std::overflow_error>(g[H.size()], "gmres: RHS overflow");
             auto solution = back_substitution(H, g);
             if (!solution) {
                 return ConvergenceReason::numerical_breakdown;

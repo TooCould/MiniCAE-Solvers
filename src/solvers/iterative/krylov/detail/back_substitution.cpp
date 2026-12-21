@@ -7,20 +7,6 @@ namespace minicae {
 
     std::optional<Vector> back_substitution(const std::vector<Vector> &R, const Vector &g) {
         const std::size_t k = R.size();
-        if (g.size() < k) {
-            throw std::invalid_argument("back_substitution: RHS must have at least k entries");
-        }
-        for (std::size_t j = 0; j < k; ++j) {
-            const auto &column = R[j];
-            if (column.size() <= j) {
-                throw std::invalid_argument("back_substitution: column is missing its diagonal entry");
-            }
-            detail::ensure_finite(g[j], "back_substitution: RHS entries must be finite");
-            for (std::size_t i = 0; i <= j; ++i) {
-                detail::ensure_finite(column[i],
-                                      "back_substitution: upper triangular entries must be finite");
-            }
-        }
         Vector solution_vector(k);
         for (std::size_t i = k; i > 0;) {
             --i;

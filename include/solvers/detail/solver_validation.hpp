@@ -21,29 +21,24 @@ namespace minicae::detail {
     inline void validate_solver_inputs(const CompressedSparseRow &A, const Vector &b,
                                        const Vector &x, const SolverOptions &options,
                                        const char *name) {
+        const auto msg = [name](const char *text) { return std::string(name) + ": " + text; };
         if (&b == &x) {
-            throw std::invalid_argument(
-                std::string(name) + ": RHS and solution must be distinct objects");
+            throw std::invalid_argument(msg("RHS and solution must be distinct objects"));
         }
         if (A.rows() != A.cols()) {
-            throw std::invalid_argument(std::string(name) + ": matrix must be square");
+            throw std::invalid_argument(msg("matrix must be square"));
         }
         if (b.size() != A.rows() || x.size() != A.cols()) {
-            throw std::invalid_argument(
-                std::string(name) + ": matrix and vector dimensions mismatch");
+            throw std::invalid_argument(msg("matrix and vector dimensions mismatch"));
         }
-        detail::ensure_finite(options.atol, (std::string(name) + ": atol must be finite").c_str());
-        detail::ensure_finite(options.rtol, (std::string(name) + ": rtol must be finite").c_str());
+        ensure_finite(options.atol, msg("atol must be finite"));
+        ensure_finite(options.rtol, msg("rtol must be finite"));
         if (options.atol < 0.0 || options.rtol < 0.0) {
-            throw std::invalid_argument(std::string(name) + ": tolerances must be nonnegative");
+            throw std::invalid_argument(msg("tolerances must be nonnegative"));
         }
-        const auto matrix_error = std::string(name) + ": matrix entries must be finite";
-        for (double value : A.values()) {
-            detail::ensure_finite(value, matrix_error.c_str());
-        }
-        detail::ensure_finite(b, (std::string(name) + ": RHS entries must be finite").c_str());
-        detail::ensure_finite(
-            x, (std::string(name) + ": initial solution entries must be finite").c_str());
+        ensure_finite(A.values(), msg("matrix entries must be finite"));
+        ensure_finite(b, msg("RHS entries must be finite"));
+        ensure_finite(x, msg("initial solution entries must be finite"));
     }
 
 } // namespace minicae::detail

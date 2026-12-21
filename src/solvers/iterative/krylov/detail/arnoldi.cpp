@@ -17,24 +17,24 @@ namespace minicae {
                 throw std::invalid_argument("arnoldi_step: basis vector dimensions must match matrix order");
             }
         }
-        for (double value : A.values()) {
-            detail::ensure_finite(value, "arnoldi_step: matrix entries must be finite");
-        }
+        detail::ensure_finite(A.values(), "arnoldi_step: matrix entries must be finite");
         for (const auto &v : basis) {
             detail::ensure_finite(v, "arnoldi_step: basis entries must be finite");
         }
+        return detail::arnoldi_step_validated(A, basis);
+    }
+
+    ArnoldiStepResult detail::arnoldi_step_validated(const CompressedSparseRow &A,
+                                                     const std::vector<Vector> &basis) {
         ArnoldiStepResult result{Vector(detail::checked_sum(
                                      basis.size(), 1, "arnoldi_step: coefficient count overflow")),
                                  std::nullopt};
-        Vector w = detail::checked_result(A * basis.back(),
-                                          "arnoldi_step: SpMV produced NaN/Inf");
+        Vector w = A * basis.back();
         for (std::size_t i = 0; i < basis.size(); ++i) {
-            result.h[i] = detail::checked_result(dot(w, basis[i]),
-                                                  "arnoldi_step: projection inner product overflow");
+            result.h[i] = dot(w, basis[i]);
             axpy(-result.h[i], basis[i], w);
-            detail::ensure_finite<std::overflow_error>(
-                w, "arnoldi_step: projection subtraction overflow");
         }
+        detail::ensure_finite<std::overflow_error>(result.h, "arnoldi_step: projection overflow");
         const double n2_w = detail::checked_result(norm2(w),
                                                     "arnoldi_step: remainder norm overflow");
         if (n2_w) {

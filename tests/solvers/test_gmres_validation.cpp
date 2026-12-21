@@ -1,3 +1,4 @@
+#include "solvers/iterative/krylov/detail/givens.hpp"
 #include "solvers/iterative/krylov/gmres.hpp"
 
 #include <cmath>
@@ -24,6 +25,26 @@ void rejects(F action) {
 }
 
 void validate() {
+    // 两个最小次正规数的 hypot 舍入后仍等于最小次正规数。
+    const double tiny = std::numeric_limits<double>::denorm_min();
+    const auto rotation = make_givens(tiny, tiny);
+    require(rotation.c == rotation.s && rotation.c > 0.0 &&
+            std::abs(rotation.c * rotation.c + rotation.s * rotation.s - 1.0)
+                <= 8 * std::numeric_limits<double>::epsilon(),
+            "Givens rotation must remain normalized for subnormal inputs");
+
+    // 分别使第一个和第二个旋转结果溢出，验证不会部分写回。
+    const double max = std::numeric_limits<double>::max();
+    for (double initial_b : {max, -max}) {
+        double a = max, b = initial_b;
+        try {
+            givens_rotation_step(make_givens(1.0, 1.0), a, b);
+            throw std::runtime_error("expected Givens rotation overflow");
+        } catch (const std::overflow_error &) {
+            require(a == max && b == initial_b, "Givens overflow modified inputs");
+        }
+    }
+
     const CompressedSparseRow A(3, 3, {0, 2, 5, 7}, {0, 1, 0, 1, 2, 1, 2},
                                 {4, 1, -1, 5, 2, 1, 3});
     const Vector exact{1, -2, 3}, b = A * exact, initial{0, 1, 0};

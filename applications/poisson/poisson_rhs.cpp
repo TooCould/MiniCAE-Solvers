@@ -17,12 +17,12 @@ namespace minicae::applications {
         const std::size_t N =
             minicae::detail::checked_product(nx, ny, "make_poisson_2d_rhs: grid size overflow");
         Vector b(N);
+        const double hx = 1.0 / (nx + 1);
+        const double hy = 1.0 / (ny + 1);
+        const double inv_hx2 = 1 / (hx * hx);
+        const double inv_hy2 = 1 / (hy * hy);
         for (std::size_t iy = 0; iy < ny; ++iy) {
             for (std::size_t ix = 0; ix < nx; ++ix) {
-                const double hx = 1.0 / (nx + 1);
-                const double hy = 1.0 / (ny + 1);
-                const double inv_hx2 = 1 / (hx * hx);
-                const double inv_hy2 = 1 / (hy * hy);
                 double x = (ix + 1) * hx;
                 double y = (iy + 1) * hy;
                 const std::size_t k = iy * nx + ix;
@@ -35,13 +35,8 @@ namespace minicae::applications {
                     const double boundary_value = boundary(boundary_x, boundary_y);
                     minicae::detail::ensure_finite(
                         boundary_value, "make_poisson_2d_rhs: boundary value must be finite");
-                    const double contribution = boundary_value * weight;
-                    minicae::detail::ensure_finite<std::overflow_error>(
-                        contribution, "make_poisson_2d_rhs: boundary weighting overflow");
-                    const double sum = b[k] + contribution;
-                    minicae::detail::ensure_finite<std::overflow_error>(
-                        sum, "make_poisson_2d_rhs: RHS accumulation overflow");
-                    b[k] = sum;
+                    b[k] = minicae::detail::checked_result(
+                        b[k] + boundary_value * weight, "make_poisson_2d_rhs: RHS accumulation overflow");
                 };
                 if (ix == 0) {
                     add_boundary(0, y, inv_hx2);
